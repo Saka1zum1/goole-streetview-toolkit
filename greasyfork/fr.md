@@ -1,0 +1,41 @@
+<div style="text-align:center"><img src="https://s3.bmp.ovh/2026/12/24/qGxsQLXA.jpg" style="max-width:800px;width:100%"></div>
+
+# Google Street View Toolkit
+
+Google Street View Toolkit ajoute des outils pratiques à Google Street View.
+
+## Fonctionnalités principales
+
+- Afficher la date et l’heure exactes de prise de vue du panorama.
+- Télécharger le panorama actuel à plusieurs niveaux de qualité.
+- Importer le lieu actuel dans Map Making App.
+- Copier un lien court Google Maps.
+- Générer des textes de rapport de mise à jour et des rapports proches.
+- Comparer des dates de Street View en superposition ou en vue fractionnée.
+- Personnaliser les couleurs et filtres de couverture.
+- Choisir un Pegman et ajuster l’affichage de la couverture.
+- Débloquer davantage de niveaux de zoom de la mini-carte et mesurer des distances.
+- Prendre une capture sans éléments d’interface et afficher le réticule.
+- Configurer formats, unités, raccourcis et préférences dans les paramètres.
+
+## Utilisation
+
+Ouvrez Google Maps et passez en Street View. Les commandes apparaissent près de l’interface Street View.
+
+- Utilisez les boutons calendrier et téléchargement pour les informations et les fichiers panoramiques.
+- Utilisez le bouton Map Making App pour enregistrer le lieu actuel.
+- Utilisez le contrôle note/rapport pour créer un rapport.
+- Utilisez les contrôles de couverture pour modifier ou filtrer l’affichage.
+- Ouvrez les paramètres pour personnaliser le toolkit.
+
+## Raccourcis par défaut
+
+Ils peuvent être modifiés dans les paramètres :
+
+- **C** : Copier le lien court.
+- **V** : Générer un rapport de mise à jour.
+- **X** : Afficher ou masquer le réticule.
+- **H** : Prendre une capture d’écran nette.
+- **Maj + Z** : Importer le lieu actuel dans la carte Map Making App précédente.
+
+**Remarque :** La disponibilité de la couverture dépend de Google Maps et du lieu chargé.

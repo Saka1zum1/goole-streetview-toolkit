@@ -1,0 +1,346 @@
+async function getShortUrl() {
+    const url = 'https://www.google.com/maps/rpc/shorturl';
+    const result=extractParams(window.location.href)
+    if(!result||!result.panoId){
+        showToast('Error Generating ❌');
+        return
+    }
+    const pb = `!1shttps://www.google.com/maps/@${result.lat},${result.lng},${result.a}a,${result.y}y,${result.h}h,${result.t}t/data=*213m5*211e1*213m3*211s${result.panoId}*212e0*216shttps%3A%2F%2Fstreetviewpixels-pa.googleapis.com%2Fv1%2Fthumbnail%3Fpanoid%3D${result.panoId}%26cb_client%3Dmaps_sv.share%26w%3D900%26h%3D600%26yaw%3D${result.h}%26pitch%3D${(result.t)-90}%26thumbfov%3D100*217i16384*218i8192?coh=205410&entry=tts!2m1!7e81!6b1`;
+
+    const params = new URLSearchParams({
+        authuser: '0',
+        hl: 'en',
+        gl: 'us',
+        pb: pb
+    }).toString();
+
+    return gmRequest({ url: `${url}?${params}` }).then((response) => {
+        if (response.status >= 200 && response.status < 300) {
+            try {
+                const text = response.responseText;
+                const match = text.match(/"([^"]+)"/);
+                if (match && match[1]) return match[1];
+                return Promise.reject('No URL found.');
+            } catch (error) {
+                return Promise.reject('Failed to parse response: ' + error);
+            }
+        }
+        return Promise.reject('Request failed with status: ' + response.status);
+    }, (error) => Promise.reject('Request error: ' + error));
+}
+
+function addButtonHoverEffect(button, hoverImageUrl, defaultImageUrl) {
+    button.addEventListener("mouseenter", function(event) {
+        button.style.backgroundImage = `url(${hoverImageUrl})`;
+    });
+    button.addEventListener("mouseleave", function(event) {
+        button.style.backgroundImage = `url(${defaultImageUrl})`;
+    });
+}
+
+async function getCountryName(code) {
+    try {
+        const res = await gmRequest({ url: "https://cdn.jsdelivr.net/gh/umpirsky/country-list/data/en_US/country.json" });
+        const data = window.JSON.parse(res.responseText);
+        return data[code.toUpperCase()] || "Unknown";
+    } catch (e) {
+        return "Unknown";
+    }
+}
+
+async function getAddressFromOSM(lat, lng) {
+    try {
+        const url = `https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}&accept-language=en`;
+        const response = await fetch(url);
+
+        if (!response.ok) throw new Error(`HTTP error! Status: ${response.status}`);
+
+        const data = await response.json();
+
+        return data.address;
+    } catch (error) {
+        console.error("Error fetching address from OSM:", error);
+        return "Unknown";
+    }
+}
+
+function getLocationKey({ lat, lng, year, month }, radius) {
+    return `${lat}_${lng}_${radius}_${year}_${month}`;
+}
+
+function getTypeKey({ country, region, year, month }) {
+    return `${country}_${region}_${year}_${month}`;
+}
+
+async function queryByLocation() {
+    const { lat, lng, year, month } = LOCATION;
+    let radius = CONFIG.NEARBY_CHECK ? Number(CONFIG.NEARBY_CHECK) * 1000 : 10000;
+
+    const queryKey = getLocationKey(LOCATION, radius);
+    if (locationQueryCache.has(queryKey)) {
+        return locationQueryCache.get(queryKey);
+    }
+
+    const params = new URLSearchParams({ lat, lng, radius, year, month, count:1 }).toString();
+    const url = `https://vs-update-map.netlify.app/.netlify/functions/queryByLocation?${params}`;
+
+    const response = await gmRequest({ url, responseType: "json" }).then((res) => {
+        try {
+            const json = typeof res.response === "object" ? res.response : window.JSON.parse(res.response);
+            if (json.error) {
+                throw new Error("Query failed: API returned error");
+            }
+            locationQueryCache.set(queryKey, json.data); // may be null
+            return json.data;
+        } catch (e) {
+            if (e && e.message === "Query failed: API returned error") throw e;
+            throw new Error("Failed to parse response JSON");
+        }
+    }, () => {
+        throw new Error("Network error or CORS issue");
+    });
+
+    return response;
+}
+
+async function checkUpdateTypes() {
+    const { country, region, year, month, generation } = LOCATION;
+    const channel_id=generation==='BadCam'?'1231106542351421495':'905824309963014195'
+    const queryKey = getTypeKey({ country, region, year, month });
+
+    if (typeQueryCache.has(queryKey)) {
+        return typeQueryCache.get(queryKey);
+    }
+
+    const params = new URLSearchParams({ country, region, year, month, channel_id }).toString();
+    const url = `https://vs-update-map.netlify.app/.netlify/functions/checkUpdateType?${params}`;
+    const response = await gmRequest({ url, responseType: "json" }).then((res) => {
+        try {
+            const data = typeof res.response === 'object'
+            ? res.response
+            : window.JSON.parse(res.response);
+            typeQueryCache.set(queryKey, data);
+            return data;
+        } catch (e) {
+            throw new Error("Failed to parse response JSON");
+        }
+    }, () => {
+        throw new Error("Network error or CORS issue");
+    });
+    return response;
+}
+
+async function generateUpdateReportText() {
+    let genupdate;
+    let countryName;
+    if(!LOCATION) return;
+    try{
+        if (LOCATION.generation === 'ari'||!LOCATION.country||!LOCATION.region) {
+            try {
+                const address = await getAddressFromOSM(LOCATION.lat, LOCATION.lng);
+                if (address) {
+                    LOCATION.country = address.country_code || LOCATION.country;
+                    LOCATION.countryName = address.country || LOCATION.countryName;
+                    LOCATION.region = LOCATION.region||address.state || address.region || address.province || address.county;
+                    LOCATION.locality = LOCATION.locality || address.city || address.city_district || address.town;
+                    LOCATION.road = address.road || LOCATION.road;
+                    countryName = LOCATION.countryName;
+                }
+            } catch (error) {
+                console.error("Error fetching address:", error);
+            }
+        }
+
+        if (LOCATION.history && LOCATION.links) {
+            try {
+                const dates = LOCATION.history.map(pano => [pano[1][0], pano[0]]).sort((a, b) => b[0] - a[0]);
+                if (dates.length > 0) {
+                    const metaData = await fetchGooglePanorama('GetMetadata', LOCATION.links[dates[0][1]][0][1]);
+                    var generation = parseMeta(metaData).generation;
+                    if(generation=='BadCam')generation='ari'
+                    genupdate = generation === 'Gen4' ? null : `:${generation.toLowerCase()}update:`;
+                }
+            } catch (error) {
+                console.error("Error fetching metadata:", error);
+            }
+        }
+
+
+        const [currentLink, typeupdate, nearbyUpdate,fetchedCountryName, osm_address] = await Promise.all([
+            getShortUrl(),
+            CONFIG.FULL_CHECK?checkUpdateTypes():null,
+            CONFIG.NEARBY_CHECK?queryByLocation():null,
+            LOCATION.generation !== 'ari' ? getCountryName(LOCATION.country || 'Unknown') : Promise.resolve(countryName),
+            CONFIG.OSM_ADDRESS ?getAddressFromOSM(LOCATION.lat, LOCATION.lng) : null,
+        ]);
+
+        if( CONFIG.OSM_ADDRESS && osm_address) {
+            if(!LOCATION.region) LOCATION.region = osm_address.state || osm_address.region || osm_address.province || osm_address.territory || osm_address.county;
+            if(!LOCATION.locality) LOCATION.locality = osm_address.city || osm_address.city_district || osm_address.town;
+            if(!LOCATION.road) LOCATION.road = osm_address.road || osm_address.street;
+        }
+
+        let position_word
+        if(LOCATION.locality){
+            if(LOCATION.road){
+                if(LOCATION.road==LOCATION.locality) position_word='on'
+                else position_word='in'
+            }
+            else position_word='in'
+        }
+        else{
+            if(LOCATION.road){
+                position_word='on'
+            }
+            else position_word='in'
+        }
+
+        const activeTypes = [
+            typeupdate?.newyear && ':newyear:',
+            typeupdate?.newcountry && ':newcountry:',
+            typeupdate?.newregion && ':newregion:'
+        ].filter(Boolean)
+
+        const emojiMap = {
+            ':newyear:': 'https://cdn.discordapp.com/emojis/1270086438054002699.webp',
+            ':newcountry:': 'https://cdn.discordapp.com/emojis/972878615408676946.webp',
+            ':newregion:': 'https://cdn.discordapp.com/emojis/972878598073634816.webp'
+        };
+        const reportParts = [
+            `:flag_${LOCATION.country ? LOCATION.country.toLowerCase() : ''}:`,
+            ...activeTypes,
+            !LOCATION.history ? ':newroad:' : '',
+            genupdate || '',
+            (LOCATION.generation=='Gen4' && (['IN','PR', 'CY', 'MK', 'XK', 'ME', 'AL', 'IM', 'GI'].includes(LOCATION.country)))? ':smallcam:': '',
+            `${full_months[LOCATION.month - 1]} ${LOCATION.year}`,
+            `${position_word} ${LOCATION.locality || LOCATION.road || ''}${(LOCATION.locality || LOCATION.road) ? ', ' : ''}${LOCATION.region}, ${fetchedCountryName}`,
+            currentLink || `https://www.google.com/maps/@?api=1&map_action=pano&pano=${LOCATION.panoId}`
+        ].filter(Boolean);
+
+        const reportText = reportParts.join(' ');
+        GM_setClipboard(reportText, 'text');
+
+        const emojiHtml = activeTypes.map(type =>
+                                          `<img src="${emojiMap[type]}" style="width:30px; height:30px; padding:2px;">`
+                                         ).join('');
+        const discordLink =nearbyUpdate?`https://discord.com/channels/747030604897452130/${nearbyUpdate.channel_id}/${nearbyUpdate.message_id}`:null
+        const mapsLink =nearbyUpdate?`https://www.google.com/maps/@?api=1&map_action=pano&pano=${nearbyUpdate.panoId}`:null
+
+        svtDialog({
+            title: `Copy Succeeded${nearbyUpdate?` (Nearby update report found ${formatDistance(nearbyUpdate.distance)} away) `:' '}✔️`,
+            html:nearbyUpdate?`<div style="padding:2px; font-size:14px !important">
+                                ${discordLink ? `✉️ <a href="${discordLink}" target="_blank">Discord Message</a>` : ''}
+                                ${mapsLink ? ` 📍 <a href="${mapsLink}" target="_blank">Location</a>` : ''}</div>`
+            :(activeTypes.length>0?`<div>${emojiHtml}</div>`:null),
+            timer: nearbyUpdate?10000:5000,
+            allowOutsideClick:true,
+            confirmButtonText: 'Close'
+        });
+    }
+    catch(e){
+        console.error('Error generating update report text: '+e)
+        showToast('Error Generating ❌');
+    }
+}
+
+function addUploadButtonToPage() {
+    const container = document.querySelector(STREETVIEW_PAGE_HOST);
+    if(!container || document.getElementById('mwstmm-main')) return;
+    const element = document.createElement('div');
+
+    element.id = 'mwstmm-main';
+
+    element.style.backgroundImage=`url(${saveUrl})`
+    element.setAttribute('data-text',"Save to MapMaking")
+
+    element.innerHTML = `
+    <div class="mwstmm-settings-option" id="mwstmm-opt-save-loc"/>`;
+
+    container.appendChild(element);
+    setTimeout(() => {
+        if(document.querySelector(MAPS_SIDE_PANEL)){
+            element.style.right='0.85rem'
+            element.style.top='4rem'
+        }}, 100)
+
+    element.addEventListener('click', async () => {
+        clickedMapButton();
+    });
+}
+
+function addNoteButtonToPage() {
+    const container = document.querySelector(STREETVIEW_PAGE_HOST);
+    if(!container || document.getElementById('note-btn')) return;
+
+    const element = document.createElement('div');
+
+    element.id = 'note-btn';
+
+    element.style.backgroundImage=`url(${noteUrl})`
+    element.setAttribute('data-text',"Generate update report")
+
+    container.appendChild(element);
+
+    element.addEventListener('click', async () => {
+        await generateUpdateReportText()
+    });
+    setTimeout(() => {
+        if(document.querySelector(MAPS_SIDE_PANEL)){
+            element.style.right='4rem'
+            element.style.top='4rem'
+        }}, 100)
+}
+
+function toggleElementHidden() {
+    if (!isHidden) {
+        cleanStyle = GM_addStyle(`
+#omnibox-container,
+#settings-btn,
+#note-btn,
+#watermark,
+#image-header,
+#mwstmm-main,
+.Hk4XGb,
+.AbwhFc,
+.tGgADf,
+.e9Chtd,
+.widget-image-header-close,
+.widget-image-header-scrim,
+.app-viewcard-strip,
+.scene-footer,
+.content-container,
+.svt-top,
+.svt-dates,
+.svt-status,
+#titlecard,
+#pane {
+display: none !important;
+}
+    `);
+        isHidden = true;
+    } else {
+        cleanStyle.remove();
+        isHidden = false;
+    }
+}
+
+function waitForElement(selector, callback) {
+    const el = document.querySelector(selector);
+    if (el) {
+        callback(el);
+        return;
+    }
+
+    const observer = new MutationObserver(() => {
+        const el = document.querySelector(selector);
+        if (el) {
+            observer.disconnect();
+            callback(el);
+        }
+    });
+
+    observer.observe(document.documentElement, {
+        childList: true,
+        subtree: true,
+    });
+}

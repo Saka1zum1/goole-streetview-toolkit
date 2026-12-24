@@ -1,0 +1,11 @@
+{
+  "name": "google-streetview-toolkit",
+  "version": "3.0.0",
+  "description": "Google Street View toolkit userscript",
+  "private": true,
+  "scripts": {
+    "build": "node scripts/build.js",
+    "watch": "node scripts/build.js --watch"
+  },
+  "license": "MIT"
+}
