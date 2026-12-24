@@ -1,6 +1,6 @@
 {
   "name": "google-streetview-toolkit",
-  "version": "3.0.0",
+  "version": "3.0.1",
   "description": "Google Street View toolkit userscript",
   "private": true,
   "scripts": {

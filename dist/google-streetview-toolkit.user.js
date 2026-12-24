@@ -16,7 +16,7 @@
 // @description:es     Obtener la fecha de captura exacta | Descargar panoramas | Comparar coberturas | Guardar ubicaciones en MMA | Copiar enlaces cortos
 // @description:ru     Получать точную дату съёмки | Скачивать панорамы | Сравнивать покрытия | Сохранять места в MMA | Копировать короткие ссылки
 // @namespace    https://greasyfork.org/users/1179204
-// @version      3.0.0
+// @version      3.0.1
 // @author       KaKa
 // @license      MIT
 // @include      *://maps.google.com/*
@@ -480,11 +480,22 @@ function settingsIcon(name) {
         overlay: '<path d="M4 16c4-8 12-8 16 0"/><circle cx="12" cy="16" r="2"/>',
         keybinds: '<rect x="3" y="7" width="18" height="11" rx="2"/><path d="M7 11h.01M11 11h.01M15 11h.01M8 14h8"/>',
         promotion: '<path d="M4 10h16v10H4z"/><path d="M3 7h18v3H3z"/><path d="M12 7v13"/><path d="M12 7H8.5a2.5 2.5 0 1 1 2.5-2.5C11 5.8 12 7 12 7z"/><path d="M12 7h3.5A2.5 2.5 0 1 0 13 4.5C13 5.8 12 7 12 7z"/>',
+        about: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5"/><path d="M12 8h.01"/>',
         close: '<path d="M7 7l10 10M17 7L7 17"/>',
         eyeOpen: '<path d="M2.5 12s3.5-5 9.5-5 9.5 5 9.5 5-3.5 5-9.5 5-9.5-5-9.5-5z"/><circle cx="12" cy="12" r="2.5"/>',
         eyeClosed: '<path d="M3 3l18 18"/><path d="M10.7 7.2A10.7 10.7 0 0 1 12 7c6 0 9.5 5 9.5 5a16 16 0 0 1-2.2 2.5"/><path d="M14.2 14.2A3 3 0 0 1 9.8 9.8"/><path d="M6.3 8.1A16 16 0 0 0 2.5 12S6 17 12 17c1.1 0 2.1-.2 3-.5"/>',
     };
     return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${icons[name] || ''}</svg>`;
+}
+
+function aboutIconSvg(name) {
+    const icons = {
+        magnifier: '<svg xmlns="http://www.w3.org/2000/svg" fill="#000000" viewBox="0 0 32 32" aria-hidden="true"><title>magnifier</title><path d="M29.156 29.961l-0.709 0.709c-0.785 0.784-2.055 0.784-2.838 0l-5.676-5.674c-0.656-0.658-0.729-1.644-0.281-2.412l-3.104-3.102c-1.669 1.238-3.728 1.979-5.965 1.979-5.54 0-10.031-4.491-10.031-10.031s4.491-10.032 10.031-10.032c5.541 0 10.031 4.491 10.031 10.032 0 2.579-0.98 4.923-2.58 6.7l3.035 3.035c0.768-0.447 1.754-0.375 2.41 0.283l5.676 5.674c0.784 0.785 0.784 2.056 0.001 2.839zM18.088 11.389c0-4.155-3.369-7.523-7.524-7.523s-7.524 3.367-7.524 7.523 3.368 7.523 7.523 7.523 7.525-3.368 7.525-7.523z"/></svg>',
+        github: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 .5a12 12 0 0 0-3.79 23.39c.6.11.82-.26.82-.58v-2.03c-3.34.73-4.04-1.41-4.04-1.41-.55-1.39-1.34-1.76-1.34-1.76-1.1-.75.08-.74.08-.74 1.21.08 1.85 1.25 1.85 1.25 1.08 1.84 2.84 1.31 3.53 1 .11-.78.42-1.31.76-1.61-2.66-.31-5.46-1.33-5.46-5.93 0-1.31.47-2.38 1.24-3.22-.12-.3-.54-1.55.12-3.22 0 0 1.01-.32 3.3 1.23a11.4 11.4 0 0 1 6 0c2.29-1.55 3.29-1.23 3.29-1.23.67 1.67.25 2.92.13 3.22.77.84 1.23 1.91 1.23 3.22 0 4.61-2.8 5.62-5.47 5.92.43.37.81 1.08.81 2.18v3.24c0 .32.21.69.82.57A12 12 0 0 0 12 .5z"/></svg>',
+        discord: '<svg fill="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path d="M18.942 5.556a16.299 16.299 0 0 0-4.126-1.297c-.178.321-.385.754-.529 1.097a15.175 15.175 0 0 0-4.573 0 11.583 11.583 0 0 0-.535-1.097 16.274 16.274 0 0 0-4.129 1.3c-2.611 3.946-3.319 7.794-2.965 11.587a16.494 16.494 0 0 0 5.061 2.593 12.65 12.65 0 0 0 1.084-1.785 10.689 10.689 0 0 1-1.707-.831c.143-.106.283-.217.418-.331 3.291 1.539 6.866 1.539 10.118 0 .137.114.277.225.418.331-.541.326-1.114.606-1.71.832a12.52 12.52 0 0 0 1.084 1.785 16.46 16.46 0 0 0 5.064-2.595c.415-4.396-.709-8.209-2.973-11.589zM8.678 14.813c-.988 0-1.798-.922-1.798-2.045s.793-2.047 1.798-2.047 1.815.922 1.798 2.047c.001 1.123-.793 2.045-1.798 2.045zm6.644 0c-.988 0-1.798-.922-1.798-2.045s.793-2.047 1.798-2.047 1.815.922 1.798 2.047c0 1.123-.793 2.045-1.798 2.045z"/></svg>',
+        greasyfork: '<svg viewBox="0 0 96 96" aria-hidden="true"><path fill="currentColor" stroke="#000" stroke-width="4" d="M44 29a6.364 6.364 0 0 1 0 9l36 36a3.25 3.25 0 0 1-6.5 6.5l-36-36a6.364 6.364 0 0 1-9 0l-19-19a1.768 1.768 0 0 1 0-2.5l13-13a1.768 1.768 0 0 1 2.5 0z"/></svg>',
+    };
+    return icons[name] || '';
 }
 
 function fillSettingsForm(root, cfg) {
@@ -643,7 +654,7 @@ function showSettingsPopup() {
                     <span></span><span></span><em></em><b></b>
                 </div>
                 <div class="svt-set-titles">
-                    <p>Street View Toolkit</p>
+                    <p>Google Street View Toolkit</p>
                     <h2 id="svt-set-title">Configuration</h2>
                 </div>
                 <div class="svt-set-status"><i></i><span>Link stable</span></div>
@@ -658,6 +669,7 @@ function showSettingsPopup() {
                     <button type="button" data-section="coverage">${settingsIcon('coverage')}<span>Coverage</span></button>
                     <button type="button" data-section="keybinds">${settingsIcon('keybinds')}<span>Keybinds</span></button>
                     <button type="button" data-section="promotion">${settingsIcon('promotion')}<span>Promotion</span></button>
+                    <button type="button" data-section="about">${settingsIcon('about')}<span>About</span></button>
                 </nav>
                 <div class="svt-set-main">
                     <section class="svt-set-pane is-active" data-pane="chrono">
@@ -755,6 +767,28 @@ function showSettingsPopup() {
                             <div class="svt-set-promo-head"><img src="${logo}" alt="" width="24" height="24"><a href="${url}" target="_blank" rel="noopener noreferrer">${title}</a></div>
                             <p>${desc}</p>
                         </article>`).join('')}
+                    </section>
+                    <section class="svt-set-pane" data-pane="about">
+                        <h3>${settingsIcon('about')}<span>About</span></h3>
+                        <article class="svt-set-about-card">
+                            <span class="svt-set-about-logo">${aboutIconSvg('magnifier')}</span>
+                            <div class="svt-set-about-title">Google Street View Toolkit</div>
+                            <div class="svt-set-about-version">Version 3.0.1</div>
+                            <div class="svt-set-about-desc">Tools for exploring and enhancing Google Street View.</div>
+                            <div class="svt-set-about-divider"></div>
+                            <dl class="svt-set-about-info">
+                                <div><dt>Author</dt><dd>KaKa</dd></div>
+                                <div><dt>License</dt><dd>MIT</dd></div>
+                                <div><dt>Platform</dt><dd>Tampermonkey / Violentmonkey</dd></div>
+                            </dl>
+                            <div class="svt-set-about-divider"></div>
+                            <div class="svt-set-about-links">
+                                <a href="https://github.com/Saka1zum1/goole-streetview-toolkit/" target="_blank" rel="noopener noreferrer">${aboutIconSvg('github')}<span>GitHub</span></a>
+                                <a href="https://greasyfork.org/users/1179204" target="_blank" rel="noopener noreferrer">${aboutIconSvg('greasyfork')}<span>Greasy Fork</span></a>
+                                <a href="https://discord.com/channels/867130388777926687/867130389222916158" target="_blank" rel="noopener noreferrer">${aboutIconSvg('discord')}<span>Discord</span></a>
+                            </div>
+                            <div class="svt-set-about-footer">Made for the Virtual Streets community</div>
+                        </article>
                     </section>
                 </div>
             </div>
@@ -9630,8 +9664,8 @@ rgba(7, 20, 28, 0.8);
 #svt-settings .svt-set-nav {
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  padding: 16px 12px 92px;
+  gap: 2px;
+  padding: 12px 10px 92px;
   border-right: 1px solid rgba(122, 244, 255, 0.1);
   background: linear-gradient(180deg, rgba(18, 181, 203, 0.06), transparent);
 }
@@ -9665,7 +9699,7 @@ rgba(7, 20, 28, 0.8);
 }
 #svt-settings .svt-set-main {
   position: relative;
-  min-height: 450px;
+  min-height: 480px;
   padding: 18px 22px 8px;
   overflow: auto;
 }
@@ -9724,6 +9758,38 @@ rgba(7, 20, 28, 0.8);
   font-size:12px;
   line-height:1.45;
 }
+#svt-settings .svt-set-about-card {
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  padding:18px;
+  border:1px solid rgba(122,244,255,.12);
+  border-radius:14px;
+  background:rgba(255,255,255,.03);
+  text-align:center;
+}
+#svt-settings .svt-set-about-logo {
+  width:48px;
+  height:48px;
+  display:grid;
+  place-items:center;
+  border-radius:10px;
+  background:#fff;
+}
+#svt-settings .svt-set-about-logo svg { width:32px; height:32px; display:block; }
+#svt-settings .svt-set-about-links a svg { width:16px; height:16px; flex:0 0 16px; fill:currentColor; }
+#svt-settings .svt-set-about-links a { display:inline-flex; align-items:center; gap:6px; }
+#svt-settings .svt-set-about-title { margin-top:10px; font-size:16px; font-weight:600; color:var(--svt-ink); }
+#svt-settings .svt-set-about-version { margin-top:3px; color:var(--svt-cyan); font-size:11px; }
+#svt-settings .svt-set-about-desc { margin-top:8px; color:var(--svt-muted); font-size:12px; }
+#svt-settings .svt-set-about-divider { width:100%; height:1px; margin:14px 0; background:rgba(122,244,255,.12); }
+#svt-settings .svt-set-about-info { width:100%; margin:0; }
+#svt-settings .svt-set-about-info div { display:flex; justify-content:space-between; gap:12px; padding:3px 0; font-size:12px; }
+#svt-settings .svt-set-about-info dt { color:var(--svt-muted); }
+#svt-settings .svt-set-about-info dd { margin:0; color:var(--svt-ink); }
+#svt-settings .svt-set-about-links { display:flex; flex-wrap:wrap; justify-content:center; gap:8px; }
+#svt-settings .svt-set-about-links a { padding:7px 10px; border:1px solid rgba(122,244,255,.18); border-radius:999px; color:#7af4ff; background:rgba(18,181,203,.08); font-size:12px; text-decoration:none; }
+#svt-settings .svt-set-about-footer { margin-top:14px; color:var(--svt-muted); font-size:11px; }
 #svt-settings .svt-set-pane label {
   display: grid;
   grid-template-columns: 1fr minmax(180px, 46%);
@@ -10067,7 +10133,7 @@ transition-duration: 0.01ms !important;
 #svt-download-panel .svt-download-frame i:nth-child(3) { bottom:10px; left:10px; border-right:0; border-top:0; }
 #svt-download-panel .svt-download-frame i:nth-child(4) { right:10px; bottom:10px; border-left:0; border-top:0; }
 #svt-settings .svt-set-shell { max-height: min(720px, calc(100vh - 36px)); }
-#svt-settings .svt-set-main { height:450px; min-height:450px; overflow-y:auto; scrollbar-width:thin; scrollbar-color:rgba(122,244,255,.55) rgba(6,16,24,.55); }
+#svt-settings .svt-set-main { height:480px; min-height:480px; overflow-y:auto; scrollbar-width:thin; scrollbar-color:rgba(122,244,255,.55) rgba(6,16,24,.55); }
 #svt-settings .svt-set-main::-webkit-scrollbar { width:8px; }
 #svt-settings .svt-set-main::-webkit-scrollbar-track { background:rgba(6,16,24,.55); border-radius:8px; }
 #svt-settings .svt-set-main::-webkit-scrollbar-thumb { background:rgba(122,244,255,.55); border-radius:8px; }

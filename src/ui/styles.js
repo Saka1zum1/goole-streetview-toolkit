@@ -1341,8 +1341,8 @@ rgba(7, 20, 28, 0.8);
 #svt-settings .svt-set-nav {
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  padding: 16px 12px 92px;
+  gap: 2px;
+  padding: 12px 10px 92px;
   border-right: 1px solid rgba(122, 244, 255, 0.1);
   background: linear-gradient(180deg, rgba(18, 181, 203, 0.06), transparent);
 }
@@ -1376,7 +1376,7 @@ rgba(7, 20, 28, 0.8);
 }
 #svt-settings .svt-set-main {
   position: relative;
-  min-height: 450px;
+  min-height: 480px;
   padding: 18px 22px 8px;
   overflow: auto;
 }
@@ -1435,6 +1435,38 @@ rgba(7, 20, 28, 0.8);
   font-size:12px;
   line-height:1.45;
 }
+#svt-settings .svt-set-about-card {
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  padding:18px;
+  border:1px solid rgba(122,244,255,.12);
+  border-radius:14px;
+  background:rgba(255,255,255,.03);
+  text-align:center;
+}
+#svt-settings .svt-set-about-logo {
+  width:48px;
+  height:48px;
+  display:grid;
+  place-items:center;
+  border-radius:10px;
+  background:#fff;
+}
+#svt-settings .svt-set-about-logo svg { width:32px; height:32px; display:block; }
+#svt-settings .svt-set-about-links a svg { width:16px; height:16px; flex:0 0 16px; fill:currentColor; }
+#svt-settings .svt-set-about-links a { display:inline-flex; align-items:center; gap:6px; }
+#svt-settings .svt-set-about-title { margin-top:10px; font-size:16px; font-weight:600; color:var(--svt-ink); }
+#svt-settings .svt-set-about-version { margin-top:3px; color:var(--svt-cyan); font-size:11px; }
+#svt-settings .svt-set-about-desc { margin-top:8px; color:var(--svt-muted); font-size:12px; }
+#svt-settings .svt-set-about-divider { width:100%; height:1px; margin:14px 0; background:rgba(122,244,255,.12); }
+#svt-settings .svt-set-about-info { width:100%; margin:0; }
+#svt-settings .svt-set-about-info div { display:flex; justify-content:space-between; gap:12px; padding:3px 0; font-size:12px; }
+#svt-settings .svt-set-about-info dt { color:var(--svt-muted); }
+#svt-settings .svt-set-about-info dd { margin:0; color:var(--svt-ink); }
+#svt-settings .svt-set-about-links { display:flex; flex-wrap:wrap; justify-content:center; gap:8px; }
+#svt-settings .svt-set-about-links a { padding:7px 10px; border:1px solid rgba(122,244,255,.18); border-radius:999px; color:#7af4ff; background:rgba(18,181,203,.08); font-size:12px; text-decoration:none; }
+#svt-settings .svt-set-about-footer { margin-top:14px; color:var(--svt-muted); font-size:11px; }
 #svt-settings .svt-set-pane label {
   display: grid;
   grid-template-columns: 1fr minmax(180px, 46%);
@@ -1778,7 +1810,7 @@ transition-duration: 0.01ms !important;
 #svt-download-panel .svt-download-frame i:nth-child(3) { bottom:10px; left:10px; border-right:0; border-top:0; }
 #svt-download-panel .svt-download-frame i:nth-child(4) { right:10px; bottom:10px; border-left:0; border-top:0; }
 #svt-settings .svt-set-shell { max-height: min(720px, calc(100vh - 36px)); }
-#svt-settings .svt-set-main { height:450px; min-height:450px; overflow-y:auto; scrollbar-width:thin; scrollbar-color:rgba(122,244,255,.55) rgba(6,16,24,.55); }
+#svt-settings .svt-set-main { height:480px; min-height:480px; overflow-y:auto; scrollbar-width:thin; scrollbar-color:rgba(122,244,255,.55) rgba(6,16,24,.55); }
 #svt-settings .svt-set-main::-webkit-scrollbar { width:8px; }
 #svt-settings .svt-set-main::-webkit-scrollbar-track { background:rgba(6,16,24,.55); border-radius:8px; }
 #svt-settings .svt-set-main::-webkit-scrollbar-thumb { background:rgba(122,244,255,.55); border-radius:8px; }
