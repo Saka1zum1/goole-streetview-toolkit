@@ -16,7 +16,7 @@
 // @description:es     Obtener la fecha de captura exacta | Descargar panoramas | Comparar coberturas | Guardar ubicaciones en MMA | Copiar enlaces cortos
 // @description:ru     Получать точную дату съёмки | Скачивать панорамы | Сравнивать покрытия | Сохранять места в MMA | Копировать короткие ссылки
 // @namespace    https://greasyfork.org/users/1179204
-// @version      3.0.1
+// @version      3.0.2
 // @author       KaKa
 // @license      MIT
 // @include      *://maps.google.com/*

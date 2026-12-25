@@ -16,7 +16,7 @@
 // @description:es     Obtener la fecha de captura exacta | Descargar panoramas | Comparar coberturas | Guardar ubicaciones en MMA | Copiar enlaces cortos
 // @description:ru     Получать точную дату съёмки | Скачивать панорамы | Сравнивать покрытия | Сохранять места в MMA | Копировать короткие ссылки
 // @namespace    https://greasyfork.org/users/1179204
-// @version      3.0.1
+// @version      3.0.2
 // @author       KaKa
 // @license      MIT
 // @include      *://maps.google.com/*
@@ -524,7 +524,6 @@ function fillSettingsForm(root, cfg) {
     setCheck('svt-set-unofficial', cfg.UNOFFICIAL_COVERAGE);
     set('svt-set-filter', (cfg.COVERAGE_STYLE && cfg.COVERAGE_STYLE.filter) || 'all');
     set('svt-set-pegman', cfg.PEGMAN_STYLE || 'auto');
-    fillCoverageStyleForm(root, { ...DEFAULT_COVERAGE_STYLE, ...(cfg.COVERAGE_STYLE || {}) });
     const api = root.querySelector('#svt-set-api');
     if (api) api.type = cfg.MAP_MAKING_API_KEY === 'PASTE_YOUR_KEY_HERE' ? 'text' : 'password';
     fillSettingsKeybinds(root, cfg);
@@ -581,7 +580,7 @@ function readSettingsForm(root) {
         UNOFFICIAL_COVERAGE: checked('svt-set-unofficial'),
         COVERAGE_PREFERENCE: Number(val('svt-set-coverage')),
         OSM_ADDRESS: checked('svt-set-osm'),
-        COVERAGE_STYLE: readCoverageStyleForm(root, true, val('svt-set-filter')),
+        COVERAGE_STYLE: { ...getCoverageStyleConfig(), filter: val('svt-set-filter') },
         PEGMAN_STYLE: val('svt-set-pegman') || 'auto',
         KEYBINDS: keybinds,
     };
@@ -773,7 +772,7 @@ function showSettingsPopup() {
                         <article class="svt-set-about-card">
                             <span class="svt-set-about-logo">${aboutIconSvg('magnifier')}</span>
                             <div class="svt-set-about-title">Google Street View Toolkit</div>
-                            <div class="svt-set-about-version">Version 3.0.1</div>
+                            <div class="svt-set-about-version">Version 3.0.2</div>
                             <div class="svt-set-about-desc">Tools for exploring and enhancing Google Street View.</div>
                             <div class="svt-set-about-divider"></div>
                             <dl class="svt-set-about-info">
@@ -821,7 +820,6 @@ function showSettingsPopup() {
             apiToggle.innerHTML = settingsIcon(show ? 'eyeOpen' : 'eyeClosed');
         });
     }
-    bindCoverageStyleForm(root, getCoverageStyleConfig());
     startSettingsPegman(root);
     enableSettingsDrag(root);
     document.addEventListener('keydown', onSettingsPanelKey, true);
@@ -857,7 +855,11 @@ function showSettingsPopup() {
             root.querySelector('.svt-set-status span').textContent = 'Configuration saved';
             setTimeout(closeSettingsPanel, 720);
         } else if (act === 'reset') {
-            const resetConfig = { ...DEFAULT_CONFIG, COVERAGE_STYLE: { ...DEFAULT_COVERAGE_STYLE }, KEYBINDS: mergeKeybinds(DEFAULT_CONFIG.KEYBINDS) };
+            const resetConfig = {
+                ...DEFAULT_CONFIG,
+                COVERAGE_STYLE: { ...getCoverageStyleConfig(), filter: DEFAULT_COVERAGE_STYLE.filter },
+                KEYBINDS: mergeKeybinds(DEFAULT_CONFIG.KEYBINDS),
+            };
             GM_setValue('PANO_DETECTIVE_CONFIG', JSON.stringify(resetConfig));
             CONFIG = resetConfig;
             applyCoverageRuntime(resetConfig.COVERAGE_STYLE);
@@ -10143,7 +10145,7 @@ transition-duration: 0.01ms !important;
 #svt-settings .svt-set-api-toggle { width:32px; height:32px; flex:0 0 32px; display:grid; place-items:center; border:1px solid rgba(122,244,255,.22); border-radius:8px; background:#091923; color:#dffaff; cursor:pointer; }
 #svt-settings .svt-set-api-toggle svg { width:18px; height:18px; }
 #svt-settings .svt-set-snail { position:fixed; z-index:100051; width:28px; height:28px; object-fit:contain; pointer-events:none; transform-origin:center; opacity:1; visibility:visible; }
-#svt-settings .svt-set-custom-select { position:relative; width:68%; display:inline-block; }
+#svt-settings .svt-set-custom-select { position:relative; width:80%; display:inline-block; }
 #svt-settings .svt-set-custom-select > select { display:none !important; }
 #svt-settings .svt-set-select-trigger { width:100%; height:32px; text-align:left; border-radius:8px; border:1px solid rgba(122,244,255,.18); background:#091923; color:#eafcff; padding:0 10px; cursor:pointer; }
 #svt-settings .svt-set-options { display:none; position:absolute; z-index:20; left:0; right:0; top:36px; max-height:180px; overflow:auto; padding:4px; border-radius:8px; border:1px solid rgba(122,244,255,.25); background:#07141c; box-shadow:0 12px 28px rgba(0,0,0,.45); }
