@@ -130,6 +130,14 @@ function renderHistoryList(root) {
 function syncHistorySelection(root) {
     const count = root.querySelector('#svt-hist-count');
     if (count) count.textContent = historySelectedIds(root).length + ' selected';
+    root.querySelectorAll('.svt-hist-group').forEach((group) => {
+        const rows = Array.from(group.querySelectorAll('.svt-hist-row'));
+        const selected = rows.filter((row) => row.classList.contains('is-selected')).length;
+        const all = rows.length > 0 && selected === rows.length;
+        const partial = selected > 0 && !all;
+        group.classList.toggle('is-selected', all);
+        group.classList.toggle('is-partial', partial);
+    });
 }
 
 function historyRowHtml(rec, kind) {

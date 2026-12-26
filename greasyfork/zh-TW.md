@@ -1,8 +1,12 @@
-<div style="text-align:center"><img src="https://s3.bmp.ovh/2026/12/24/qGxsQLXA.jpg" style="max-width:800px;width:100%"></div>
-
 # Google 街景工具箱
 
 Google Street View Toolkit 為 Google 街景提供實用增強功能。
+
+## 設定面板預覽（GitHub Pages）
+
+在瀏覽器中體驗設定面板、歷史紀錄與 Pegman 動畫（無需開啟 Google 地圖）：
+
+- [https://saka1zum1.github.io/goole-streetview-toolkit/](https://saka1zum1.github.io/goole-streetview-toolkit/)
 
 ## 主要功能
 

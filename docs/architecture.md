@@ -2,7 +2,7 @@
 
 本文是仓库的开发入口，描述模块结构、运行时、主要 UI 和构建约定。页面内部对象与路径另见 [google-street-view-internals.md](google-street-view-internals.md)，历史对比另见 [kakao-street-view-compare.md](kakao-street-view-compare.md)。
 
-脚本版本以 `src/userscript-header.js` 的 `@version` 为准（当前 `3.0.3`）；构建会同步 `package.json`。
+脚本版本以 `src/userscript-header.js` 的 `@version` 为准（当前 `3.0.3.1`）；构建会同步 `package.json`。
 
 ## 1. 项目与交付物
 

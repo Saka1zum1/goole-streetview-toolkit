@@ -1,8 +1,12 @@
-<div style="text-align:center"><img src="https://s3.bmp.ovh/2026/12/24/qGxsQLXA.jpg" style="max-width:800px;width:100%"></div>
-
 # Google Street View Toolkit
 
 Google Street View Toolkit добавляет в Google Street View набор практичных инструментов.
+
+## Предпросмотр панели настроек (GitHub Pages)
+
+Панель настроек, история и анимация Pegman в браузере без Google Maps:
+
+- [https://saka1zum1.github.io/goole-streetview-toolkit/](https://saka1zum1.github.io/goole-streetview-toolkit/)
 
 ## Основные возможности
 

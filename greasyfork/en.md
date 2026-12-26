@@ -1,8 +1,12 @@
-<div style="text-align:center"><img src="https://s3.bmp.ovh/2026/12/24/qGxsQLXA.jpg" style="max-width:800px;width:100%"></div>
-
 # Google Street View Toolkit
 
 Google Street View Toolkit adds practical tools for exploring and working with Google Street View panoramas.
+
+## Settings preview (GitHub Pages)
+
+Try the settings panel, History lists, and Pegman animation in your browser (no Google Maps required):
+
+- [https://saka1zum1.github.io/goole-streetview-toolkit/](https://saka1zum1.github.io/goole-streetview-toolkit/)
 
 ## Main features
 

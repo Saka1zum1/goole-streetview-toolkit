@@ -528,7 +528,7 @@ function showSettingsPopup() {
                         <article class="svt-set-about-card">
                             <span class="svt-set-about-logo">${aboutIconSvg('magnifier')}</span>
                             <div class="svt-set-about-title">Google Street View Toolkit</div>
-                            <div class="svt-set-about-version">Version ${(typeof GM_info !== 'undefined' && GM_info.script && GM_info.script.version) || '3.0.3'}</div>
+                            <div class="svt-set-about-version">Version ${(typeof GM_info !== 'undefined' && GM_info.script && GM_info.script.version) || '3.0.3.1'}</div>
                             <div class="svt-set-about-desc">Tools for exploring and enhancing Google Street View.</div>
                             <div class="svt-set-about-divider"></div>
                             <dl class="svt-set-about-info">

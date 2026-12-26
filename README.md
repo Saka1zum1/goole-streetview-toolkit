@@ -30,6 +30,10 @@ The build reads `@version` from `src/userscript-header.js`, writes the same valu
 
 ## Changelog
 
+### 3.0.3.1
+
+- History group selection UI; popup backdrops without blur; icon alignment fixes; Greasy Fork descriptions link to the GitHub Pages preview (no banner image).
+
 ### 3.0.3
 
 **Features**

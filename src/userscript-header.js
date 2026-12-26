@@ -16,7 +16,7 @@
 // @description:es     Fecha exacta | Descargar panoramas | Historial visto/marcadores | Copiar campo de metadatos | Importar a MMA
 // @description:ru     Точная дата съёмки | Загрузка панорам | История и закладки | Копирование поля метаданных | Импорт в MMA
 // @namespace    https://greasyfork.org/users/1179204
-// @version      3.0.3
+// @version      3.0.3.1
 // @author       KaKa
 // @license      MIT
 // @include      *://maps.google.com/*

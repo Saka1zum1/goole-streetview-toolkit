@@ -1,8 +1,12 @@
-<div style="text-align:center"><img src="https://s3.bmp.ovh/2026/12/24/qGxsQLXA.jpg" style="max-width:800px;width:100%"></div>
-
 # Google Street View Toolkit
 
 Google Street View Toolkit は、Google ストリートビューを便利に使うための機能を追加します。
+
+## 設定パネルプレビュー（GitHub Pages）
+
+Google マップなしで設定パネル、閲覧履歴、Pegman アニメーションを試せます：
+
+- [https://saka1zum1.github.io/goole-streetview-toolkit/](https://saka1zum1.github.io/goole-streetview-toolkit/)
 
 ## 主な機能
 

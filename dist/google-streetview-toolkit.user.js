@@ -16,7 +16,7 @@
 // @description:es     Fecha exacta | Descargar panoramas | Historial visto/marcadores | Copiar campo de metadatos | Importar a MMA
 // @description:ru     Точная дата съёмки | Загрузка панорам | История и закладки | Копирование поля метаданных | Импорт в MMA
 // @namespace    https://greasyfork.org/users/1179204
-// @version      3.0.3
+// @version      3.0.3.1
 // @author       KaKa
 // @license      MIT
 // @include      *://maps.google.com/*
@@ -274,7 +274,7 @@ const SVT_ICON_PATHS = {
 
 const SVT_ICON_MARKUP = {
     history: '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M13 3a9 9 0 0 0-9 9H1l3.89 3.89.07.14L9 12H6c0-3.87 3.13-7 7-7s7 3.13 7 7-3.13 7-7 7c-1.93 0-3.68-.79-4.94-2.06l-1.42 1.42A8.95 8.95 0 0 0 13 21a9 9 0 0 0 0-18zm-1 5v5l4.28 2.54.72-1.21-3.5-2.08V8H12z"/></svg>',
-    magnifier: '<svg xmlns="http://www.w3.org/2000/svg" fill="#000000" viewBox="0 0 32 32" aria-hidden="true"><path d="M29.156 29.961l-0.709 0.709c-0.785 0.784-2.055 0.784-2.838 0l-5.676-5.674c-0.656-0.658-0.729-1.644-0.281-2.412l-3.104-3.102c-1.669 1.238-3.728 1.979-5.965 1.979-5.54 0-10.031-4.491-10.031-10.031s4.491-10.032 10.031-10.032c5.541 0 10.031 4.491 10.031 10.032 0 2.579-0.98 4.923-2.58 6.7l3.035 3.035c0.768-0.447 1.754-0.375 2.41 0.283l5.676 5.674c0.784 0.785 0.784 2.056 0.001 2.839zM18.088 11.389c0-4.155-3.369-7.523-7.524-7.523s-7.524 3.367-7.524 7.523 3.368 7.523 7.523 7.523 7.525-3.368 7.525-7.523z"/></svg>',
+    magnifier: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="6"/><path d="M20 20l-3.5-3.5"/></svg>',
     github: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 .5a12 12 0 0 0-3.79 23.39c.6.11.82-.26.82-.58v-2.03c-3.34.73-4.04-1.41-4.04-1.41-.55-1.39-1.34-1.76-1.34-1.76-1.1-.75.08-.74.08-.74 1.21.08 1.85 1.25 1.85 1.25 1.08 1.84 2.84 1.31 3.53 1 .11-.78.42-1.31.76-1.61-2.66-.31-5.46-1.33-5.46-5.93 0-1.31.47-2.38 1.24-3.22-.12-.3-.54-1.55.12-3.22 0 0 1.01-.32 3.3 1.23a11.4 11.4 0 0 1 6 0c2.29-1.55 3.29-1.23 3.29-1.23.67 1.67.25 2.92.13 3.22.77.84 1.23 1.91 1.23 3.22 0 4.61-2.8 5.62-5.47 5.92.43.37.81 1.08.81 2.18v3.24c0 .32.21.69.82.57A12 12 0 0 0 12 .5z"/></svg>',
     discord: '<svg fill="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path d="M18.942 5.556a16.299 16.299 0 0 0-4.126-1.297c-.178.321-.385.754-.529 1.097a15.175 15.175 0 0 0-4.573 0 11.583 11.583 0 0 0-.535-1.097 16.274 16.274 0 0 0-4.129 1.3c-2.611 3.946-3.319 7.794-2.965 11.587a16.494 16.494 0 0 0 5.061 2.593 12.65 12.65 0 0 0 1.084-1.785 10.689 10.689 0 0 1-1.707-.831c.143-.106.283-.217.418-.331 3.291 1.539 6.866 1.539 10.118 0 .137.114.277.225.418.331-.541.326-1.114.606-1.71.832a12.52 12.52 0 0 0 1.084 1.785 16.46 16.46 0 0 0 5.064-2.595c.415-4.396-.709-8.209-2.973-11.589zM8.678 14.813c-.988 0-1.798-.922-1.798-2.045s.793-2.047 1.798-2.047 1.815.922 1.798 2.047c.001 1.123-.793 2.045-1.798 2.045zm6.644 0c-.988 0-1.798-.922-1.798-2.045s.793-2.047 1.798-2.047 1.815.922 1.798 2.047c0 1.123-.793 2.045-1.798 2.045z"/></svg>',
     greasyfork: '<svg viewBox="0 0 96 96" aria-hidden="true"><path fill="currentColor" stroke="#000" stroke-width="4" d="M44 29a6.364 6.364 0 0 1 0 9l36 36a3.25 3.25 0 0 1-6.5 6.5l-36-36a6.364 6.364 0 0 1-9 0l-19-19a1.768 1.768 0 0 1 0-2.5l13-13a1.768 1.768 0 0 1 2.5 0z"/></svg>',
@@ -1420,7 +1420,7 @@ function showSettingsPopup() {
                         <article class="svt-set-about-card">
                             <span class="svt-set-about-logo">${aboutIconSvg('magnifier')}</span>
                             <div class="svt-set-about-title">Google Street View Toolkit</div>
-                            <div class="svt-set-about-version">Version ${(typeof GM_info !== 'undefined' && GM_info.script && GM_info.script.version) || '3.0.3'}</div>
+                            <div class="svt-set-about-version">Version ${(typeof GM_info !== 'undefined' && GM_info.script && GM_info.script.version) || '3.0.3.1'}</div>
                             <div class="svt-set-about-desc">Tools for exploring and enhancing Google Street View.</div>
                             <div class="svt-set-about-divider"></div>
                             <dl class="svt-set-about-info">
@@ -2243,6 +2243,14 @@ function renderHistoryList(root) {
 function syncHistorySelection(root) {
     const count = root.querySelector('#svt-hist-count');
     if (count) count.textContent = historySelectedIds(root).length + ' selected';
+    root.querySelectorAll('.svt-hist-group').forEach((group) => {
+        const rows = Array.from(group.querySelectorAll('.svt-hist-row'));
+        const selected = rows.filter((row) => row.classList.contains('is-selected')).length;
+        const all = rows.length > 0 && selected === rows.length;
+        const partial = selected > 0 && !all;
+        group.classList.toggle('is-selected', all);
+        group.classList.toggle('is-partial', partial);
+    });
 }
 
 function historyRowHtml(rec, kind) {
@@ -10735,7 +10743,6 @@ button.aLPB6c.svt-pick-right .e7mild::after { content: "R"; background: #e37400;
 radial-gradient(ellipse at 50% 42%, rgba(18, 181, 203, 0.16), transparent 42%),
 radial-gradient(circle at 18% 80%, rgba(251, 188, 4, 0.08), transparent 28%),
 rgba(3, 8, 14, 0.72);
-  backdrop-filter: blur(10px) saturate(1.15);
 }
 #svt-settings .svt-set-shell {
   position: relative;
@@ -11009,8 +11016,10 @@ linear-gradient(90deg, rgba(122, 244, 255, 0.09) 1px, transparent 1px);
   border-color: var(--svt-cyan);
   background: rgba(18, 181, 203, 0.16);
 }
+#svt-settings svg { display: block; flex-shrink: 0; }
 #svt-settings .svt-set-close svg,
-#svt-settings .svt-set-nav svg { width: 18px; height: 18px; display: block; }
+#svt-settings .svt-set-nav svg { width: 18px; height: 18px; }
+#svt-settings .svt-set-nav svg { flex: 0 0 18px; }
 #svt-settings .svt-set-body {
   display: grid;
   grid-template-columns: 168px 1fr;
@@ -11131,8 +11140,9 @@ linear-gradient(90deg, rgba(122, 244, 255, 0.09) 1px, transparent 1px);
   place-items:center;
   border-radius:10px;
   background:#fff;
+  color:#041016;
 }
-#svt-settings .svt-set-about-logo svg { width:32px; height:32px; display:block; }
+#svt-settings .svt-set-about-logo svg { width:24px; height:24px; margin:auto; }
 #svt-settings .svt-set-about-links a svg { width:16px; height:16px; flex:0 0 16px; fill:currentColor; }
 #svt-settings .svt-set-about-links a { display:inline-flex; align-items:center; gap:6px; }
 #svt-settings .svt-set-about-title { margin-top:10px; font-size:16px; font-weight:600; color:var(--svt-ink); }
@@ -11361,12 +11371,12 @@ linear-gradient(90deg, rgba(122, 244, 255, 0.09) 1px, transparent 1px);
 @keyframes svt-set-fade { from { opacity: 0; } to { opacity: 1; } }
 @keyframes svt-set-fade-out { from { opacity: 1; } to { opacity: 0; } }
 @keyframes svt-set-rise {
-  from { opacity: 0; transform: translateY(28px) scale(0.94); filter: blur(8px); }
-  to { opacity: 1; transform: none; filter: none; }
+  from { opacity: 0; transform: translateY(28px) scale(0.94); }
+  to { opacity: 1; transform: none; }
 }
 @keyframes svt-set-fall {
-  from { opacity: 1; transform: none; filter: none; }
-  to { opacity: 0; transform: translateY(16px) scale(0.96); filter: blur(6px); }
+  from { opacity: 1; transform: none; }
+  to { opacity: 0; transform: translateY(16px) scale(0.96); }
 }
 @keyframes svt-set-commit {
   0% { box-shadow: 0 0 0 1px rgba(18, 158, 175, 0.18), 0 24px 80px rgba(0, 0, 0, 0.55); }
@@ -11490,7 +11500,7 @@ transition-duration: 0.01ms !important;
 @keyframes svt-dialog-rise { from { opacity:0; transform:translateY(-18px); } to { opacity:1; transform:translateY(0); } }
 @keyframes svt-dialog-fade-up { from { opacity:1; transform:translateY(0); } to { opacity:0; transform:translateY(-18px); } }
 #svt-download-panel { position:fixed; inset:0; z-index:100050; display:grid; place-items:center; padding:24px; font-family:"Google Sans","Product Sans",Roboto,Arial,sans-serif; color:#e7f7fb; }
-#svt-download-panel .svt-download-backdrop { position:absolute; inset:0; background:rgba(3,8,14,.72); backdrop-filter:blur(10px) saturate(1.15); }
+#svt-download-panel .svt-download-backdrop { position:absolute; inset:0; background:rgba(3,8,14,.72); }
 #svt-download-panel .svt-download-shell { position:relative; width:min(460px,calc(100vw - 32px)); overflow:hidden; border-radius:22px; border:1px solid rgba(122,244,255,.28); background:linear-gradient(180deg,rgba(14,36,48,.96),rgba(6,16,24,.98)); box-shadow:0 24px 80px rgba(0,0,0,.55),0 0 48px rgba(18,181,203,.18); animation:svt-set-rise .62s cubic-bezier(.16,1,.3,1) both; }
 #svt-download-panel .svt-download-head { position:relative; z-index:2; padding:18px 22px 14px; border-bottom:1px solid rgba(122,244,255,.12); }
 #svt-download-panel .svt-download-head p { margin:0; color:#7af4ff; font-size:11px; letter-spacing:.18em; text-transform:uppercase; }
@@ -11538,7 +11548,7 @@ transition-duration: 0.01ms !important;
 #svt-settings .svt-set-pane .svt-hist-check,
 #svt-settings .svt-set-pane .svt-hist-group header label { display:flex; grid-template-columns:none; min-height:0; padding:0; background:transparent; border:0; box-shadow:none; }
 #svt-settings .svt-hist-search { display:flex; align-items:center; gap:8px; border:1px solid rgba(122,244,255,.18); border-radius:10px; background:#091923; padding:0 10px; }
-#svt-settings .svt-hist-search svg { width:16px; height:16px; color:#8eacb8; }
+#svt-settings .svt-hist-search svg { width:16px; height:16px; flex:0 0 16px; align-self:center; color:#8eacb8; }
 #svt-settings .svt-hist-search input { flex:1; width:auto; height:34px; border:0; background:transparent; color:#eafcff; font:inherit; outline:none; text-align:left; }
 #svt-settings .svt-hist-check input,
 #svt-settings .svt-hist-group header input { width:14px; height:14px; }
@@ -11548,7 +11558,35 @@ transition-duration: 0.01ms !important;
 #svt-settings .svt-hist-row:focus-within { outline:1px solid rgba(122,244,255,.4); }
 #svt-settings .svt-hist-toolbar select { width:auto; min-width:132px; height:30px; border:1px solid rgba(122,244,255,.18); border-radius:8px; background:#091923; color:#eafcff; padding:0 8px; }
 #svt-settings .svt-hist-list { display:flex; flex-direction:column; gap:12px; }
-#svt-settings .svt-hist-group header { display:flex; justify-content:space-between; color:#8eacb8; font-size:12px; margin-bottom:6px; }
+#svt-settings .svt-hist-group {
+  border:1px solid transparent;
+  border-radius:14px;
+  padding:8px 8px 4px;
+  transition:border-color .2s ease, background .2s ease, box-shadow .2s ease;
+}
+#svt-settings .svt-hist-group.is-partial {
+  border-color:rgba(122,244,255,.22);
+  background:rgba(18,181,203,.05);
+}
+#svt-settings .svt-hist-group.is-selected {
+  border-color:rgba(122,244,255,.42);
+  background:rgba(18,181,203,.1);
+  box-shadow:inset 0 0 0 1px rgba(122,244,255,.22);
+}
+#svt-settings .svt-hist-group header { display:flex; justify-content:space-between; align-items:center; color:#8eacb8; font-size:12px; margin-bottom:6px; }
+#svt-settings .svt-hist-group header button {
+  border:0;
+  background:transparent;
+  color:inherit;
+  font:inherit;
+  font-size:inherit;
+  cursor:pointer;
+  padding:2px 6px;
+  border-radius:6px;
+}
+#svt-settings .svt-hist-group.is-selected header,
+#svt-settings .svt-hist-group.is-selected header button { color:var(--svt-cyan); font-weight:600; }
+#svt-settings .svt-hist-group.is-partial header button { color:#c8e8ef; }
 #svt-settings .svt-hist-row { position:relative; display:grid; grid-template-columns:minmax(0,1fr) auto; gap:10px; align-items:center; min-height:64px; padding:10px 12px; overflow:hidden; border:1px solid rgba(122,244,255,.12); border-radius:12px; background-color:#07141c; cursor:pointer; }
 #svt-settings .svt-hist-thumb { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; pointer-events:none; }
 #svt-settings .svt-hist-row::after { content:""; position:absolute; inset:0; background:linear-gradient(90deg, rgba(7,20,28,.92) 0%, rgba(7,20,28,.62) 58%, rgba(7,20,28,.28) 100%); pointer-events:none; }
@@ -11559,7 +11597,10 @@ transition-duration: 0.01ms !important;
 #svt-settings .svt-hist-meta span { color:#8eacb8; font-size:11px; }
 #svt-settings .svt-hist-actions { display:flex; gap:4px; }
 #svt-settings .svt-hist-actions button { width:28px; height:28px; display:grid; place-items:center; border:1px solid rgba(122,244,255,.18); border-radius:8px; background:#091923; color:#dffaff; cursor:pointer; }
-#svt-settings .svt-hist-actions svg { width:15px; height:15px; }
+#svt-settings .svt-hist-actions svg { width:15px; height:15px; margin:auto; }
+#svt-settings .svt-set-find svg { flex:0 0 14px; }
+#svt-settings .svt-set-api-toggle svg,
+#svt-settings .svt-set-field-reset svg { margin:auto; }
 #svt-settings .svt-hist-star { color:#8eacb8; }
 #svt-settings .svt-hist-star.is-on { color:#fbbc04; }
 #svt-settings .svt-hist-empty { color:#8eacb8; }
