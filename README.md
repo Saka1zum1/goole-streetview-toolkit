@@ -10,7 +10,7 @@ A Tampermonkey / Violentmonkey script that adds everyday tools on **Google Stree
 
 - **Panorama info** — See when a scene was captured; copy a short link or one metadata field you pick (address, coordinates, pano ID, and more).
 - **Download** — Save the current panorama at several quality levels.
-- **Map Making App** — Send the current spot to [Map Making App](https://github.com/Saka1zum1/mma) (needs an API key in settings).
+- **Map Making App** — Send the current spot to [Map Making App](https://map-making.app) (needs an API key in settings).
 - **History** — Automatically remembers places you’ve opened; bookmark favorites, search, and batch copy, download, or upload.
 - **Coverage & map extras** — Tune how Street View coverage looks, filter lines, unlock wider minimap zoom, and measure distances on the minimap.
 - **Compare & reports** — Overlap or split views across dates; build update-report text for the community.
