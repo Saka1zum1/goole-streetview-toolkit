@@ -285,17 +285,21 @@ c,
     return Math.round((start + end) / 2);
 }
 
-async function downloadPanoramaImage(panoId, fileName,w,h) {
+async function downloadPanoramaImage(panoId, fileName,w,h, options) {
+    const zoom = options && options.zoom ? options.zoom : zoomLevel;
+    const type = options && options.panoType ? options.panoType : panoType;
+    const saveAs = !options || options.saveAs !== false;
+    const quiet = !!(options && options.quiet);
     return new Promise(async (resolve, reject) => {
         try {
-            const imageUrl= `https://streetviewpixels-pa.googleapis.com/v1/tile?cb_client=apiv3&panoid=${panoId}&output=tile&zoom=${zoomLevel}&nbt=0&fover=2`;
+            const imageUrl= `https://streetviewpixels-pa.googleapis.com/v1/tile?cb_client=apiv3&panoid=${panoId}&output=tile&zoom=${zoom}&nbt=0&fover=2`;
             const tileWidth = 512;
             const tileHeight = 512;
             const zoomTiles=[2,4,8,16,32]
             let tilesPerRow,tilesPerColumn
-            if(panoType==2){
-                tilesPerRow = Math.min(Math.ceil(w / tileWidth),zoomTiles[zoomLevel-1]);
-                tilesPerColumn = Math.min(Math.ceil(h / tileHeight),zoomTiles[zoomLevel-1]/2);}
+            if(type==2){
+                tilesPerRow = Math.min(Math.ceil(w / tileWidth),zoomTiles[zoom-1]);
+                tilesPerColumn = Math.min(Math.ceil(h / tileHeight),zoomTiles[zoom-1]/2);}
             else{
                 tilesPerRow=Math.ceil(w / tileWidth)
                 tilesPerColumn = Math.ceil(h/ tileHeight);
@@ -312,15 +316,15 @@ async function downloadPanoramaImage(panoId, fileName,w,h) {
                     2: [1664, 832],
                     1: [832, 416]
                 };
-                if (sizeMap[zoomLevel]) {
-                    [canvas.width, canvas.height] = sizeMap[zoomLevel];
+                if (sizeMap[zoom]) {
+                    [canvas.width, canvas.height] = sizeMap[zoom];
                 }
             }
             const loadTile = (x, y) => {
                 return new Promise(async (resolveTile) => {
                     let tile;
                     let tileUrl = `${imageUrl}&x=${x}&y=${y}`;
-                    if(panoType == 10) tileUrl=`https://lh3.ggpht.com/jsapi2/a/b/c/x${x}-y${y}-z${zoomLevel}/${panoId}`
+                    if(type == 10) tileUrl=`https://lh3.ggpht.com/jsapi2/a/b/c/x${x}-y${y}-z${zoom}/${panoId}`
                     try {
                         tile = await loadImage(tileUrl);
                         ctx.drawImage(tile, x * tileWidth, y * tileHeight, tileWidth, tileHeight);
@@ -346,14 +350,21 @@ async function downloadPanoramaImage(panoId, fileName,w,h) {
                 GM_download({
                     url,
                     name: fileName,
-                    saveAs: true,
-                    onload: () => URL.revokeObjectURL(url)
+                    saveAs,
+                    onload: () => {
+                        URL.revokeObjectURL(url);
+                        resolve();
+                    },
+                    onerror: () => {
+                        URL.revokeObjectURL(url);
+                        reject(new Error('download failed'));
+                    }
                 });
             }, 'image/jpeg');
 
-            showToast('Download Completed ✔️');
+            if (!quiet) showToast('Download Completed ✔️');
         } catch (error) {
-            showToast('Error Downloading ❌');
+            if (!quiet) showToast('Error Downloading ❌');
             reject(error);
         }
     });

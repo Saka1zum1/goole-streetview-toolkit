@@ -8,7 +8,7 @@
 
 本项目是运行在 Google Maps 的 Tampermonkey / Violentmonkey 用户脚本。源码通过固定顺序拼接为单个 IIFE，无独立后端。持久化使用 `GM_setValue` / `GM_getValue`，跨域请求使用 `gmRequest()`/`GM_xmlhttpRequest`，下载使用 `GM_download`，剪贴板使用 `GM_setClipboard`。
 
-主要能力包括街景拍摄时间、全景下载、覆盖层与 Pegman、自定义小地图、MMA 导入、更新报告、历史对比和快捷键。
+主要能力包括街景拍摄时间、全景下载、覆盖层与 Pegman、自定义小地图、MMA 导入、更新报告、浏览历史、历史对比和快捷键。
 
 ## 2. 仓库结构
 
@@ -18,9 +18,11 @@ src/
 ├── config.js
 ├── state.js
 ├── utils.js
+├── history.js
 ├── ui/
 │   ├── icons.js
 │   ├── settings.js
+│   ├── history.js
 │   ├── buttons.js
 │   └── styles.js
 ├── mma.js
@@ -34,6 +36,7 @@ src/
 └── boot.js
 scripts/build.js
 dist/google-streetview-toolkit.user.js
+index.html
 greasyfork/
 docs/
 ```
@@ -45,7 +48,7 @@ docs/
 - `npm run build`：生成 `dist/google-streetview-toolkit.user.js`、同步版本并检查语法。
 - `npm run watch`：监听源码并重建。
 
-改动 `src/` 后必须重建，否则安装产物不会更新。
+改动 `src/` 后必须重建，否则安装产物不会更新。仓库根目录的 `index.html` 是 GitHub Pages 预览页，用 Tampermonkey 桩加载构建后的用户脚本，便于在不打开 Google Maps 的情况下查看设置面板、History 和 Pegman 动画。
 
 ## 3. 启动与运行时
 
@@ -56,7 +59,7 @@ docs/
 - 小地图缩放绕过与瓦片钩子；
 - 农历、地理时区等外部运行库。
 
-`maps-hooks.js` 在模块求值阶段包装页面的 `JSON.parse` 和 `fetch`。`boot.js` 在页面加载后挂载工具栏、设置、报告与对比入口，并通过轮询同步覆盖、Pegman、全景和小地图状态。
+`maps-hooks.js` 在模块求值阶段包装页面的 `JSON.parse` 和 `fetch`。`boot.js` 在页面加载后挂载工具栏、设置、报告与对比入口，并通过轮询同步覆盖、Pegman、全景、浏览记录和小地图状态。
 
 核心运行状态集中在 `state.js`、`compare/*` 与各功能模块；不把 UI 状态写回配置。新增配置项需同步更新 `DEFAULT_CONFIG`、合并迁移、设置表单读写和消费模块。
 
@@ -65,8 +68,10 @@ docs/
 | 模块 | 职责 |
 |---|---|
 | `config.js`、`state.js` | 默认配置、合并迁移、全局状态与 document-start 钩子 |
-| `ui/icons.js` | 按钮 SVG 与 Blob URL |
+| `ui/icons.js` | 统一图标组件：内联 SVG、About 标记和工具栏 Blob URL |
+| `history.js` | 街景浏览记录、收藏、LRU 与紧凑持久化 |
 | `ui/settings.js` | 设置面板、分区、快捷键、Pegman 动画、蜗牛及 About/Promotion |
+| `ui/history.js` | History 列表、搜索、批量操作与下载进度 |
 | `ui/buttons.js` | 标题栏探测/下载按钮及独立下载面板 |
 | `ui/styles.js` | 用户脚本全部自定义样式 |
 | `pano.js` | 全景元数据、拍摄时间、瓦片、时区与下载 |
@@ -82,7 +87,10 @@ docs/
 
 | 键 | 用途 |
 |---|---|
-| `PANO_DETECTIVE_CONFIG` | 全部用户配置，包括覆盖、快捷键与 Pegman |
+| `PANO_DETECTIVE_CONFIG` | 全部用户配置，包括覆盖、快捷键、Pegman、历史容量与动画速度 |
+| `SVT_HISTORY` | 浏览记录与收藏。地址字符串 intern 到表 `a`，地点存为数组 `r` |
+| `SVT_SNAIL` | 开启“保持蜗牛位置”时保存轨道进度与暂停状态 |
+| `SVT_SET_SIZE` | 用户调整后的设置面板宽高 |
 | `mwstmm_state` | MMA 最近地图 |
 | `previousMapId`、`previousTags`、`preferTagKeys` | MMA 导入偏好 |
 
@@ -92,8 +100,8 @@ docs/
 
 分区：
 
-- Chronograph：日期、时间格式。
-- Measure：精度、搜索半径、单位。
+- General：日期/时间格式、测距精度、搜索半径、单位、历史容量与保存时长、Pegman/蜗牛速度、是否保持蜗牛位置、复制 metadata 的单个字段。
+- History：Seen / Bookmark 列表、搜索、批量操作。
 - Integration：MMA API key、最近地图、更新检查与地址回退。
 - Overlay：道路标签、POI。
 - Coverage：非官方覆盖、覆盖偏好与过滤、Pegman。
@@ -101,21 +109,61 @@ docs/
 - Promotion：Useful Tools & Sites 卡片。
 - About：版本、作者、许可、平台及项目链接。
 
-面板固定内容区高度、限制在视口内，并在分区切换时保持统一高度。控件沿用设置面板深色 HUD 风格。
+面板默认宽度 `min(920px, 视口)`。右侧、底边和右下角可拖动调整宽高，尺寸写入 `SVT_SET_SIZE`。导航上方有设置搜索框，按标签文字定位分区和字段。控件沿用设置面板深色 HUD 风格。`.svt-set-pegman` 放在标题栏左侧，避免与导航和 History 列表重叠。标题栏不再放置罗盘装饰。
+
+自定义下拉打开时把 `.svt-set-options` 挂到 `#svt-settings`，避免被 shell 的 `transform` 和 surface 裁剪。列表按视口定位，靠近底部时向上展开；点击面板其他位置或再次点击触发器会关闭。
+
+`Restore section` 只把当前分区恢复为默认值。每个配置项在值偏离打开面板时的状态后显示重置按钮，点击后回到该次打开时的值。窄屏下导航改为横向滚动，History 行改为单列，下拉占满行宽。
 
 ### 6.1 Pegman 动画
 
-设置页 Pegman 默认 rotating。拖拽面板时播放 dangling，pointer movement 根据水平位移和方向触发脉冲；dangling 以 sprite 中间帧为起点，跳过最后一帧，播放到位移映射帧数后倒回中间帧，再向相反方向播放并返回。drag-end 播放一次 dropping，随后恢复 rotating。
+设置页 `.svt-set-pegman` 是动画预览，`#svt-set-pegman` 是皮肤选择器。预览默认 `rotating`，按下标题栏进入 `dangling`，松开或取消后播放一次 `dropping`，再恢复旋转。
 
-Dragging 不应触发面板 rise/flicker 动画；拖拽结束后更新面板位置及蜗牛轨道。
+**Maps 原生机制**：页面的 `.q2sIQ` 只显示 `runway`。按钮把 `runway.pegman` 的拖动事件交给控制器，另一个节点 `.OGIvz.kWFqK` 按当前摆幅选帧。`pegman-swing` 是阻尼摆的定时器，不是按顺序播放整张 sprite 的 CSS 动画。以下参数来自当前页面加载的脚本和样式；设置面板独立计算，不调用 Maps 私有函数。
+
+- 抓起时水平滞后量 `x`（CSS px）和速度 `v`（px/ms）归零。每次移动只做 `x = clamp(x - ΔclientX, -20, 20)`，不清速度、不重启计时器。竖移不加力，急转向时保留惯性。
+- 每 10 ms 先更新 `v -= (0.0045 × v + 0.009² × x) × 10`，再更新 `x = clamp(x + 10 × v, -20, 20)`。离开边缘且 `|x| ≤ 1`、`|v| ≤ 0.05` 时停止调度，此时显示中立帧。
+- 帧号从 0 开始，`round(8 + x / 2.5)` 只取 0–16，不使用第 17 帧。原生背景偏移为 `-75 × 帧号 - 3` px；预览按自身 68 px 帧高对齐，沿用 `pegman.js` 的 v2 转换及 v3 布局。
+- 原生地图向左右边缘平移时会持续牵引。预览在水平拖出起点 50 px 且指针进入视口左右 50 px 范围时模拟该效果：沿牵引方向以 13/18 px 为换向阈值，每步改变速度 0.01 px/ms，限速 ±0.05 px/ms。离开边缘恢复阻尼，不移动地图。
+
+**面板适配**：预览固定 52 px 并留在标题栏格子里。拖拽结束时隐藏原节点，另用 `position:fixed` 的飞行节点按二次加速落到页面底部，再从页面最上方落回原位，时长随距离和 `PEGMAN_DROP_SPEED` 变化，然后恢复旋转。飞行期间标题栏其它元素的位置和大小保持不变。旋转帧间隔 `150 / PEGMAN_ROTATE_SPEED` ms，悬挂步进 `10 / PEGMAN_DANGLE_SPEED` ms。再次抓取会中断落下；换肤或关闭时使旧资源回调失效并清理计时器与飞行节点。面板首次拖动后不再触发入场 `rise`，移动时保持面板位置及蜗牛轨道同步。
+
+回归检查：从静止向左移动 20 px 后按住，应从 8 到 16，越过中点回摆到约 4，再停在 8；反向拖动呈镜像。持续小幅移动不应卡在中间帧。
 
 ### 6.2 蜗牛
 
-蜗牛资源使用固定定位轨道沿设置面板外框逆时针缓慢移动。其位置必须从面板矩形实时计算，不能受 shell overflow 裁剪，拖拽和 resize 后仍贴合外框。
+`showSettingsPopup()` 调用 `startSettingsSnail(root)`。蜗牛是 `.svt-set-shell` 内的独立按钮，与 `.svt-set-surface` 同级。只有内层 surface 裁剪面板内容，外层 shell 负责定位和拖拽。蜗牛在面板局部坐标中移动，暂停、拖动、入场和退场时都跟随外框。
 
-### 6.3 API key 与 About
+- **轨道**：从右上圆角与上边的切点出发，原图保持正向，沿上、左、下、右四边逆时针爬行。CSS `offset-path` 由四条直线和四段四分之一圆弧组成，`offset-rotate: reverse` 适配朝左的原图，每个圆角连续逆时针转 90°。中心线外移图片半宽，圆弧半径也增加同样的距离，图片底边与外框相切。
+- **速度和拖拽**：Web Animations API 线性播放 `offset-distance: 0% → 100%`，一圈时长 `96000 / SNAIL_SPEED` ms。常速等于当前外轨周长除以该时长。纯平移时轨道与面板同步，周长不变，速度不变；尺寸变化时 `ResizeObserver` 重算路径，浏览器按新周长换算像素速度，保留播放进度。视口边缘预留图片宽度加 4 px（桌面 32 px，窄屏 26 px），缩放窗口时重新限制已拖动面板的位置。`SNAIL_KEEP_POSITION` 为真时，关闭面板把 `currentTime` 与暂停状态写入 `SVT_SNAIL`，下次打开从该进度继续。
+- **交互**：单击立即暂停或继续，键盘可用 Enter / 空格。两次点击间隔不超过 320 ms 时，恢复播放并以 8 倍速起步，随后 1 秒内按 `1 + 7 × (1 − t)²` 衰减到常速（`t` 为归一化时间）。再次单击可中断加速。系统偏好减少动态效果时默认暂停。
+- **生命周期**：只在加速期间用 `requestAnimationFrame` 调用 `updatePlaybackRate()`；常速和暂停时无需 JS 逐帧读取布局。关闭面板时取消动画和加速帧、断开尺寸观察器并移除窗口监听。
 
-Integration 的 MMA API key 提供 eye open/close SVG 切换。About 分区包含脚本版本、作者、许可证、平台及项目、Greasy Fork、Discord 链接；项目链接指向 `https://github.com/Saka1zum1/goole-streetview-toolkit/`。About 图标由 `aboutIconSvg()` 提供 magnifier、GitHub、Greasy Fork 和 Discord SVG；magnifier logo 使用浅色底座，外部链接保留统一图标与文字布局。
+浏览器回归：检查右上起点、四边朝向和圆角外侧间距；分别在播放和暂停时拖至视口边缘，缩窄窗口后确认仍可点击；双击后确认 1 秒恢复常速。关闭 `SNAIL_KEEP_POSITION` 后重开从起点出发，开启后重开保持进度。
+
+参考：[MDN CSS Motion Path](https://developer.mozilla.org/en-US/docs/Web/CSS/Guides/Motion_path)、[MDN Web Animations API 的 Red Queen’s Race 变速示例](https://developer.mozilla.org/en-US/docs/Web/API/Web_Animations_API/Using_the_Web_Animations_API)、[web.dev 动画性能指南](https://web.dev/articles/animations-guide)。
+
+### 6.3 History
+
+`boot.js` 在全景元数据就绪后调用 `recordStreetViewVisit()`；同一 pano 停留期间用 `touchStreetViewVisit()` 更新朝向和最近浏览时间。记录以 panoId 为键，同时用 lat/lng 小数点后前五位判定同一地点。
+
+持久化只保留 lat/lng、heading/pitch/zoom、region、locality、seenAt、bookAt、全景宽高、panoType、年月。同一 panoId，或 lat/lng 小数点后前五位完全相同，都只保留一条。加载、列出、写入时都会去重并写回存储，POV 取最近一次。经纬度先按 1e6 收成整数，再取前五位小数做地点键，避免浮点误差漏判。角度按 100 缩放，时间存秒。地址写入 intern 表，重复地名只存一份。缩略图不落盘，按最后浏览的 heading/pitch/zoom 请求 thumbnail；缺少或非法 POV 时使用 heading `0`、pitch `0`、zoom `0`。缩略图以 `.svt-hist-thumb` 铺在行内，失败后再用默认 POV 重试。
+
+Seen 按最近浏览时间倒序，并按 Today / Yesterday / 日期分组。超过 `HISTORY_MAX` 时按 LRU 丢掉最旧的未见收藏记录；超过 `HISTORY_MAX_AGE_DAYS`（0 为不限期）同样只清 Seen。Bookmark 独立保留，删除 Seen 不会删收藏。
+
+每条 Seen 显示 `locality, region`（过长省略）、上次浏览时间，以及进入、复制短链、收藏、删除。Bookmark 显示收藏时间，并用上传 MMA、下载全景替换收藏按钮和上次浏览时间。点击行即可选中，不再使用行内复选框；点击日期分组标题可切换该组全选。搜索按地址过滤。支持全选、反选，以及按 Today / Yesterday / 7 天 / 30 天选中。Seen / Bookmark 使用下划线页签，工具栏不铺底色，窄面板时按钮换行。工具栏显示已选数量。面板宽度不足 640 px 或视口变窄时，History 行改为单列，操作按钮加大并可换行。History 分区图标采用逆时针时钟样式。
+
+批量复制导出 `[{lat,lng,heading,pitch,zoom,panoId}, ...]`。批量下载先走 `showSvtDownloadPanel()` 选画质，再复用 `downloadPanoramaImage()`；进度写在 `.svt-set-status`，关闭面板后改到顶部小号 `#svt-hist-progress`（进度条、`done / total`、关闭按钮，不显示 Downloading 文案）。批量上传只列出地图和 `previousTags`，调用 `importLocations()`。
+
+### 6.4 API key 与 About
+
+Integration 的 MMA API key 提供 eye open/close SVG 切换。脚本启动后若已保存有效 API key，`boot.js` 调用 `prefetchMmaMaps()` 预取地图列表。About 分区包含脚本版本、作者、许可证、平台及项目、Greasy Fork、Discord 链接；项目链接指向 `https://github.com/Saka1zum1/goole-streetview-toolkit/`。About 图标由 `aboutIconSvg()` / `svtIcon()` 提供 magnifier、GitHub、Greasy Fork 和 Discord SVG；magnifier logo 使用浅色底座，外部链接保留统一图标与文字布局。
+
+设置页、History 与 About 图标都走 `svtIcon()`。General 分区使用齿轮图标。
+
+### 6.5 Copy metadata
+
+Keybinds 新增 `copyMeta`，默认 `M`。General 用下拉选择其中一个字段：coordinates、panoId、countryCode、countryName、region、locality、road、date、altitude、generation。快捷键只复制当前选中的那一个字段；`date` 优先使用街景标题卡上显示的日期文本，`countryName` 由 countryCode 查询。
 
 ## 7. 弹窗与下载面板
 

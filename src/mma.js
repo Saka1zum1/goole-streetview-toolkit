@@ -50,6 +50,12 @@ async function mmaFetch(url, options = {}) {
     return response;
 }
 
+function prefetchMmaMaps() {
+    const key = CONFIG && CONFIG.MAP_MAKING_API_KEY;
+    if (!key || key === 'PASTE_YOUR_KEY_HERE' || MAP_LIST) return;
+    getMaps().then((maps) => { MAP_LIST = maps; }).catch(() => {});
+}
+
 async function getMaps() {
     const response = await mmaFetch(`/api/maps`);
     const maps = await response.json();

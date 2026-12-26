@@ -1,6 +1,15 @@
-async function getShortUrl() {
+async function getShortUrl(record) {
     const url = 'https://www.google.com/maps/rpc/shorturl';
-    const result=extractParams(window.location.href)
+    const live = extractParams(window.location.href);
+    const result = record ? {
+        lat: record.lat,
+        lng: record.lng,
+        panoId: record.id || record.panoId,
+        a: 3,
+        y: 180 / Math.pow(2, record.zoom || 0),
+        h: record.heading || 0,
+        t: (record.pitch || 0) + 90,
+    } : live;
     if(!result||!result.panoId){
         showToast('Error Generating ❌');
         return

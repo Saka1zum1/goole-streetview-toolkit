@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Google Street View Toolkit preview</title>
+    <style>
+        :root { color-scheme: dark; }
+        body {
+            margin: 0;
+            min-height: 100vh;
+            font: 15px/1.5 "Google Sans", "Segoe UI", sans-serif;
+            color: #e7f7fb;
+            background:
+                radial-gradient(ellipse at 50% 20%, rgba(18, 181, 203, 0.18), transparent 42%),
+                #12202b;
+        }
+        main { max-width: 760px; margin: 0 auto; padding: 48px 20px 80px; }
+        h1 { margin: 0 0 8px; font-size: 32px; }
+        p { color: #b7cdd6; }
+        .actions { display: flex; flex-wrap: wrap; gap: 10px; margin: 24px 0; }
+        button, a.btn {
+            border: 1px solid rgba(122, 244, 255, 0.28);
+            border-radius: 999px;
+            background: rgba(122, 244, 255, 0.1);
+            color: #e7f7fb;
+            padding: 10px 16px;
+            font: inherit;
+            text-decoration: none;
+            cursor: pointer;
+        }
+        button.primary { background: #12b5cb; color: #041016; border-color: transparent; }
+        code { color: #7af4ff; }
+        ul { color: #b7cdd6; }
+    </style>
+</head>
+<body>
+    <main>
+        <h1>Google Street View Toolkit</h1>
+        <p>This GitHub Page loads the built userscript with Tampermonkey stubs so the settings panel, History list, and Pegman drop animation can be previewed without opening Google Maps.</p>
+        <div class="actions">
+            <button type="button" class="primary" id="open-settings">Open settings preview</button>
+            <a class="btn" href="https://github.com/Saka1zum1/goole-streetview-toolkit/">Repository</a>
+            <a class="btn" href="./dist/google-streetview-toolkit.user.js">Userscript</a>
+        </div>
+        <ul>
+            <li>Drag the title bar to play Pegman dangling, then release to drop.</li>
+            <li>Open History to inspect Seen / Bookmark rows and thumbnails.</li>
+            <li>Sample history includes duplicate pano IDs and coordinates so the list can show the cleaned result.</li>
+        </ul>
+        <p>Install the userscript from <code>dist/google-streetview-toolkit.user.js</code> to use it on Google Maps.</p>
+    </main>
+    <script>
+        const store = {};
+        window.GM_addStyle = (css) => {
+            const node = document.createElement('style');
+            node.textContent = css;
+            document.head.append(node);
+        };
+        window.GM_info = { script: { version: 'preview' } };
+        window.GM_getValue = (key, fallback) => (key in store ? store[key] : fallback);
+        window.GM_setValue = (key, value) => { store[key] = value; };
+        window.GM_setClipboard = (text) => { window.__clip = text; };
+        window.GM_download = (opts) => { opts.onload && opts.onload(); };
+        window.GM_xmlhttpRequest = (opts) => { opts.onerror && opts.onerror(); };
+        window.GM_registerMenuCommand = () => {};
+        window.unsafeWindow = window;
+    </script>
+    <script>
+        const bootPreview = async () => {
+            const source = await fetch('./dist/google-streetview-toolkit.user.js').then((res) => res.text());
+            const body = source.replace(/^[\s\S]*?\(function\(\) \{\r?\n/, '').replace(/\r?\n\}\)\(\);\s*$/, '');
+            (0, eval)(body);
+        };
+        document.getElementById('open-settings').addEventListener('click', () => {
+            if (typeof showSettingsPopup === 'function') showSettingsPopup();
+        });
+        bootPreview().then(() => {
+            const now = Date.now();
+            const seed = (panoId, lat, lng, locality, region, heading, pitch, zoom) => {
+                recordStreetViewVisit({
+                    panoId, lat, lng, heading, pitch, zoom,
+                    region, locality, worldsize: [8192, 16384], year: 2024, month: 6,
+                }, heading == null ? null : { heading, pitch, zoom });
+            };
+            seed('seHiD8qdBO2dXqs97UYcUQ', 41.0197264, 39.5629211, 'Ortahisar', 'Trabzon', 12, 0, 0);
+            seed('seHiD8qdBO2dXqs97UYcUQ', 41.0197264, 39.5629211, 'Ortahisar', 'Trabzon', 40, -4, 0.2);
+            seed('preview-coord-twin', 44.7712404, 39.8699512, 'Maykop', 'Krasnodar', null, null, null);
+            seed('TO609lT6nXOS2_kppaR5ZQ', 44.7712403, 39.8699511, 'Maykop', 'Krasnodar', 63, 0, 0);
+            seed('kKq0Aa1b2C3d4E5f6G7h8Q', 48.856614, 2.3522219, 'Paris', 'Ile-de-France', 90, 0, 0);
+            const older = getHistoryRecord('kKq0Aa1b2C3d4E5f6G7h8Q');
+            if (older) older.seenAt = now - 90000000;
+            persistHistoryState();
+            setHistoryBookmark(['kKq0Aa1b2C3d4E5f6G7h8Q'], true);
+            showSettingsPopup();
+        }).catch((err) => {
+            document.querySelector('main').insertAdjacentHTML('beforeend', '<p>' + String(err && err.message || err) + '</p>');
+        });
+    </script>
+</body>
+</html>

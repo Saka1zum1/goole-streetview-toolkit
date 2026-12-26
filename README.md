@@ -2,6 +2,14 @@
 
 Tampermonkey userscript for Google Street View: capture time, panorama download, coverage tools, Map Making App import, and related map helpers.
 
+## Preview
+
+GitHub Pages preview of the settings panel, History list, and Pegman animation:
+
+- [https://saka1zum1.github.io/goole-streetview-toolkit/](https://saka1zum1.github.io/goole-streetview-toolkit/)
+
+The preview page is [`index.html`](index.html). It loads [`dist/google-streetview-toolkit.user.js`](dist/google-streetview-toolkit.user.js) with Tampermonkey stubs, so the panel can be opened without Google Maps.
+
 ## Build
 
 Source lives in `src/`. The installable userscript is generated from those modules:

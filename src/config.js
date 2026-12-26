@@ -102,12 +102,21 @@ const DEFAULT_CONFIG={
     OSM_ADDRESS:false,
     COVERAGE_STYLE: { ...DEFAULT_COVERAGE_STYLE },
     PEGMAN_STYLE: 'auto',
+    HISTORY_MAX: 500,
+    HISTORY_MAX_AGE_DAYS: 90,
+    PEGMAN_ROTATE_SPEED: 1,
+    PEGMAN_DANGLE_SPEED: 1,
+    PEGMAN_DROP_SPEED: 1,
+    SNAIL_SPEED: 1,
+    SNAIL_KEEP_POSITION: true,
+    COPY_META_FIELD: 'coordinates',
     KEYBINDS: {
         importPrevious: { enabled: true, key: 'z', shift: true, ctrl: false, alt: false, meta: false, shiftOrMeta: true },
         focusGuide: { enabled: true, key: 'x', shift: false, ctrl: false, alt: false, meta: false },
         hideUi: { enabled: true, key: 'h', shift: false, ctrl: false, alt: false, meta: false },
         copyLink: { enabled: true, key: 'c', shift: false, ctrl: false, alt: false, meta: false },
         updateReport: { enabled: true, key: 'v', shift: false, ctrl: false, alt: false, meta: false, shiftOptional: true },
+        copyMeta: { enabled: true, key: 'm', shift: false, ctrl: false, alt: false, meta: false },
     },
 };
 
@@ -117,7 +126,35 @@ const KEYBIND_ACTIONS = [
     { id: 'hideUi', label: 'Hide interface' },
     { id: 'copyLink', label: 'Copy short link' },
     { id: 'updateReport', label: 'Generate update report' },
+    { id: 'copyMeta', label: 'Copy metadata' },
 ];
+
+function clampHistoryMax(value) {
+    const n = parseInt(value, 10);
+    return Number.isFinite(n) && n > 0 ? Math.min(5000, n) : DEFAULT_CONFIG.HISTORY_MAX;
+}
+
+function clampHistoryAge(value) {
+    const n = parseInt(value, 10);
+    return Number.isFinite(n) && n >= 0 ? n : DEFAULT_CONFIG.HISTORY_MAX_AGE_DAYS;
+}
+
+function clampAnimSpeed(value) {
+    const n = Number(value);
+    return Number.isFinite(n) && n > 0 ? Math.min(4, Math.max(0.25, n)) : 1;
+}
+
+const COPY_META_OPTIONS = ['coordinates', 'panoId', 'countryCode', 'countryName', 'region', 'locality', 'road', 'date', 'altitude', 'generation'];
+
+function normalizeCopyMetaField(saved) {
+    if (saved && COPY_META_OPTIONS.includes(saved.COPY_META_FIELD)) return saved.COPY_META_FIELD;
+    const legacy = saved && saved.COPY_META_FIELDS;
+    if (legacy && typeof legacy === 'object') {
+        const first = COPY_META_OPTIONS.find((key) => legacy[key]);
+        if (first) return first;
+    }
+    return DEFAULT_CONFIG.COPY_META_FIELD;
+}
 
 function loadMergedConfig() {
     let saved = {};
@@ -134,7 +171,16 @@ function loadMergedConfig() {
             ...(saved && typeof saved.COVERAGE_STYLE === 'object' ? saved.COVERAGE_STYLE : {}),
         },
         KEYBINDS: mergeKeybinds(saved && saved.KEYBINDS),
+        HISTORY_MAX: clampHistoryMax(saved.HISTORY_MAX),
+        HISTORY_MAX_AGE_DAYS: clampHistoryAge(saved.HISTORY_MAX_AGE_DAYS),
+        PEGMAN_ROTATE_SPEED: clampAnimSpeed(saved.PEGMAN_ROTATE_SPEED),
+        PEGMAN_DANGLE_SPEED: clampAnimSpeed(saved.PEGMAN_DANGLE_SPEED),
+        PEGMAN_DROP_SPEED: clampAnimSpeed(saved.PEGMAN_DROP_SPEED),
+        SNAIL_SPEED: clampAnimSpeed(saved.SNAIL_SPEED),
+        SNAIL_KEEP_POSITION: saved.SNAIL_KEEP_POSITION !== false,
+        COPY_META_FIELD: normalizeCopyMetaField(saved),
     };
+    delete merged.COPY_META_FIELDS;
     if (saved.ROAD_NAME_LABELS_3D_VISIBILITY === undefined && saved.ROAD_NAME_LABELS_VISIBILITY !== undefined) {
         merged.ROAD_NAME_LABELS_3D_VISIBILITY = !!saved.ROAD_NAME_LABELS_VISIBILITY;
     }

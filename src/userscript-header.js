@@ -37,4 +37,5 @@
 // @connect      cdn.jsdelivr.net
 // @connect      google.com
 // @connect      maps.gstatic.com
+// @connect      streetviewpixels-pa.googleapis.com
 // ==/UserScript==

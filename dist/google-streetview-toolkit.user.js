@@ -37,6 +37,7 @@
 // @connect      cdn.jsdelivr.net
 // @connect      google.com
 // @connect      maps.gstatic.com
+// @connect      streetviewpixels-pa.googleapis.com
 // ==/UserScript==
 
 (function() {
@@ -144,12 +145,21 @@ const DEFAULT_CONFIG={
     OSM_ADDRESS:false,
     COVERAGE_STYLE: { ...DEFAULT_COVERAGE_STYLE },
     PEGMAN_STYLE: 'auto',
+    HISTORY_MAX: 500,
+    HISTORY_MAX_AGE_DAYS: 90,
+    PEGMAN_ROTATE_SPEED: 1,
+    PEGMAN_DANGLE_SPEED: 1,
+    PEGMAN_DROP_SPEED: 1,
+    SNAIL_SPEED: 1,
+    SNAIL_KEEP_POSITION: true,
+    COPY_META_FIELD: 'coordinates',
     KEYBINDS: {
         importPrevious: { enabled: true, key: 'z', shift: true, ctrl: false, alt: false, meta: false, shiftOrMeta: true },
         focusGuide: { enabled: true, key: 'x', shift: false, ctrl: false, alt: false, meta: false },
         hideUi: { enabled: true, key: 'h', shift: false, ctrl: false, alt: false, meta: false },
         copyLink: { enabled: true, key: 'c', shift: false, ctrl: false, alt: false, meta: false },
         updateReport: { enabled: true, key: 'v', shift: false, ctrl: false, alt: false, meta: false, shiftOptional: true },
+        copyMeta: { enabled: true, key: 'm', shift: false, ctrl: false, alt: false, meta: false },
     },
 };
 
@@ -159,7 +169,35 @@ const KEYBIND_ACTIONS = [
     { id: 'hideUi', label: 'Hide interface' },
     { id: 'copyLink', label: 'Copy short link' },
     { id: 'updateReport', label: 'Generate update report' },
+    { id: 'copyMeta', label: 'Copy metadata' },
 ];
+
+function clampHistoryMax(value) {
+    const n = parseInt(value, 10);
+    return Number.isFinite(n) && n > 0 ? Math.min(5000, n) : DEFAULT_CONFIG.HISTORY_MAX;
+}
+
+function clampHistoryAge(value) {
+    const n = parseInt(value, 10);
+    return Number.isFinite(n) && n >= 0 ? n : DEFAULT_CONFIG.HISTORY_MAX_AGE_DAYS;
+}
+
+function clampAnimSpeed(value) {
+    const n = Number(value);
+    return Number.isFinite(n) && n > 0 ? Math.min(4, Math.max(0.25, n)) : 1;
+}
+
+const COPY_META_OPTIONS = ['coordinates', 'panoId', 'countryCode', 'countryName', 'region', 'locality', 'road', 'date', 'altitude', 'generation'];
+
+function normalizeCopyMetaField(saved) {
+    if (saved && COPY_META_OPTIONS.includes(saved.COPY_META_FIELD)) return saved.COPY_META_FIELD;
+    const legacy = saved && saved.COPY_META_FIELDS;
+    if (legacy && typeof legacy === 'object') {
+        const first = COPY_META_OPTIONS.find((key) => legacy[key]);
+        if (first) return first;
+    }
+    return DEFAULT_CONFIG.COPY_META_FIELD;
+}
 
 function loadMergedConfig() {
     let saved = {};
@@ -176,7 +214,16 @@ function loadMergedConfig() {
             ...(saved && typeof saved.COVERAGE_STYLE === 'object' ? saved.COVERAGE_STYLE : {}),
         },
         KEYBINDS: mergeKeybinds(saved && saved.KEYBINDS),
+        HISTORY_MAX: clampHistoryMax(saved.HISTORY_MAX),
+        HISTORY_MAX_AGE_DAYS: clampHistoryAge(saved.HISTORY_MAX_AGE_DAYS),
+        PEGMAN_ROTATE_SPEED: clampAnimSpeed(saved.PEGMAN_ROTATE_SPEED),
+        PEGMAN_DANGLE_SPEED: clampAnimSpeed(saved.PEGMAN_DANGLE_SPEED),
+        PEGMAN_DROP_SPEED: clampAnimSpeed(saved.PEGMAN_DROP_SPEED),
+        SNAIL_SPEED: clampAnimSpeed(saved.SNAIL_SPEED),
+        SNAIL_KEEP_POSITION: saved.SNAIL_KEEP_POSITION !== false,
+        COPY_META_FIELD: normalizeCopyMetaField(saved),
     };
+    delete merged.COPY_META_FIELDS;
     if (saved.ROAD_NAME_LABELS_3D_VISIBILITY === undefined && saved.ROAD_NAME_LABELS_VISIBILITY !== undefined) {
         merged.ROAD_NAME_LABELS_3D_VISIBILITY = !!saved.ROAD_NAME_LABELS_VISIBILITY;
     }
@@ -203,6 +250,53 @@ const svg_Url=svgToUrl(date_Svg)
 const saveUrl=svgToUrl(saveSvg)
 const noteUrl=svgToUrl(noteSvg)
 const settingUrl=svgToUrl(settingSvg)
+
+const SVT_ICON_PATHS = {
+    general: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9c.3.6.9 1 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',
+    integration: '<path d="M8 7h3v3H8z"/><path d="M13 14h3v3h-3z"/><path d="M11 8.5h4V12"/><path d="M9 12v3.5h4"/>',
+    coverage: '<path d="M4 8l8-4 8 4-8 4-8-4z"/><path d="M4 12l8 4 8-4M4 16l8 4 8-4"/>',
+    overlay: '<path d="M4 16c4-8 12-8 16 0"/><circle cx="12" cy="16" r="2"/>',
+    keybinds: '<rect x="3" y="7" width="18" height="11" rx="2"/><path d="M7 11h.01M11 11h.01M15 11h.01M8 14h8"/>',
+    promotion: '<path d="M4 10h16v10H4z"/><path d="M3 7h18v3H3z"/><path d="M12 7v13"/><path d="M12 7H8.5a2.5 2.5 0 1 1 2.5-2.5C11 5.8 12 7 12 7z"/><path d="M12 7h3.5A2.5 2.5 0 1 0 13 4.5C13 5.8 12 7 12 7z"/>',
+    about: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5"/><path d="M12 8h.01"/>',
+    close: '<path d="M7 7l10 10M17 7L7 17"/>',
+    reload: '<path d="M4.5 12a7.5 7.5 0 0 1 12.7-5.4L20 9"/><path d="M20 4v5h-5"/><path d="M19.5 12a7.5 7.5 0 0 1-12.7 5.4L4 15"/><path d="M4 20v-5h5"/>',
+    search: '<circle cx="11" cy="11" r="6"/><path d="M20 20l-3.5-3.5"/>',
+    eyeOpen: '<path d="M2.5 12s3.5-5 9.5-5 9.5 5 9.5 5-3.5 5-9.5 5-9.5-5-9.5-5z"/><circle cx="12" cy="12" r="2.5"/>',
+    eyeClosed: '<path d="M3 3l18 18"/><path d="M10.7 7.2A10.7 10.7 0 0 1 12 7c6 0 9.5 5 9.5 5a16 16 0 0 1-2.2 2.5"/><path d="M14.2 14.2A3 3 0 0 1 9.8 9.8"/><path d="M6.3 8.1A16 16 0 0 0 2.5 12S6 17 12 17c1.1 0 2.1-.2 3-.5"/>',
+    enter: '<path d="M10 7H7a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2v-3"/><path d="M14 5h5v5"/><path d="M19 5l-8 8"/>',
+    copy: '<rect x="8" y="8" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/>',
+    trash: '<path d="M5 7h14"/><path d="M10 7V5h4v2"/><path d="M8 7l1 12h6l1-12"/>',
+    star: '<path d="M12 3.6l2.4 4.86 5.36.78-3.88 3.78.92 5.34L12 15.9 7.2 18.36l.92-5.34L4.24 9.24l5.36-.78z"/>',
+    upload: '<path d="M12 16V5"/><path d="M8 9l4-4 4 4"/><path d="M5 19h14"/>',
+    download: '<path d="M12 5v11"/><path d="M8 12l4 4 4-4"/><path d="M5 19h14"/>',
+};
+
+const SVT_ICON_MARKUP = {
+    history: '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M13 3a9 9 0 0 0-9 9H1l3.89 3.89.07.14L9 12H6c0-3.87 3.13-7 7-7s7 3.13 7 7-3.13 7-7 7c-1.93 0-3.68-.79-4.94-2.06l-1.42 1.42A8.95 8.95 0 0 0 13 21a9 9 0 0 0 0-18zm-1 5v5l4.28 2.54.72-1.21-3.5-2.08V8H12z"/></svg>',
+    magnifier: '<svg xmlns="http://www.w3.org/2000/svg" fill="#000000" viewBox="0 0 32 32" aria-hidden="true"><path d="M29.156 29.961l-0.709 0.709c-0.785 0.784-2.055 0.784-2.838 0l-5.676-5.674c-0.656-0.658-0.729-1.644-0.281-2.412l-3.104-3.102c-1.669 1.238-3.728 1.979-5.965 1.979-5.54 0-10.031-4.491-10.031-10.031s4.491-10.032 10.031-10.032c5.541 0 10.031 4.491 10.031 10.032 0 2.579-0.98 4.923-2.58 6.7l3.035 3.035c0.768-0.447 1.754-0.375 2.41 0.283l5.676 5.674c0.784 0.785 0.784 2.056 0.001 2.839zM18.088 11.389c0-4.155-3.369-7.523-7.524-7.523s-7.524 3.367-7.524 7.523 3.368 7.523 7.523 7.523 7.525-3.368 7.525-7.523z"/></svg>',
+    github: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 .5a12 12 0 0 0-3.79 23.39c.6.11.82-.26.82-.58v-2.03c-3.34.73-4.04-1.41-4.04-1.41-.55-1.39-1.34-1.76-1.34-1.76-1.1-.75.08-.74.08-.74 1.21.08 1.85 1.25 1.85 1.25 1.08 1.84 2.84 1.31 3.53 1 .11-.78.42-1.31.76-1.61-2.66-.31-5.46-1.33-5.46-5.93 0-1.31.47-2.38 1.24-3.22-.12-.3-.54-1.55.12-3.22 0 0 1.01-.32 3.3 1.23a11.4 11.4 0 0 1 6 0c2.29-1.55 3.29-1.23 3.29-1.23.67 1.67.25 2.92.13 3.22.77.84 1.23 1.91 1.23 3.22 0 4.61-2.8 5.62-5.47 5.92.43.37.81 1.08.81 2.18v3.24c0 .32.21.69.82.57A12 12 0 0 0 12 .5z"/></svg>',
+    discord: '<svg fill="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path d="M18.942 5.556a16.299 16.299 0 0 0-4.126-1.297c-.178.321-.385.754-.529 1.097a15.175 15.175 0 0 0-4.573 0 11.583 11.583 0 0 0-.535-1.097 16.274 16.274 0 0 0-4.129 1.3c-2.611 3.946-3.319 7.794-2.965 11.587a16.494 16.494 0 0 0 5.061 2.593 12.65 12.65 0 0 0 1.084-1.785 10.689 10.689 0 0 1-1.707-.831c.143-.106.283-.217.418-.331 3.291 1.539 6.866 1.539 10.118 0 .137.114.277.225.418.331-.541.326-1.114.606-1.71.832a12.52 12.52 0 0 0 1.084 1.785 16.46 16.46 0 0 0 5.064-2.595c.415-4.396-.709-8.209-2.973-11.589zM8.678 14.813c-.988 0-1.798-.922-1.798-2.045s.793-2.047 1.798-2.047 1.815.922 1.798 2.047c.001 1.123-.793 2.045-1.798 2.045zm6.644 0c-.988 0-1.798-.922-1.798-2.045s.793-2.047 1.798-2.047 1.815.922 1.798 2.047c0 1.123-.793 2.045-1.798 2.045z"/></svg>',
+    greasyfork: '<svg viewBox="0 0 96 96" aria-hidden="true"><path fill="currentColor" stroke="#000" stroke-width="4" d="M44 29a6.364 6.364 0 0 1 0 9l36 36a3.25 3.25 0 0 1-6.5 6.5l-36-36a6.364 6.364 0 0 1-9 0l-19-19a1.768 1.768 0 0 1 0-2.5l13-13a1.768 1.768 0 0 1 2.5 0z"/></svg>',
+};
+
+function svtIcon(name) {
+    if (SVT_ICON_MARKUP[name]) return SVT_ICON_MARKUP[name];
+    const fill = name === 'star' ? 'currentColor' : 'none';
+    return `<svg viewBox="0 0 24 24" fill="${fill}" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${SVT_ICON_PATHS[name] || ''}</svg>`;
+}
+
+function settingsIcon(name) {
+    return svtIcon(name);
+}
+
+function aboutIconSvg(name) {
+    return svtIcon(name);
+}
+
+function historyIcon(name) {
+    return svtIcon(name);
+}
 
 let CONFIG = loadMergedConfig();
 installCoverageStyleWorkerHook();
@@ -330,6 +424,472 @@ function placePanelAboveCoverageBar(panel) {
     panel.style.transform = 'none';
 }
 
+const HISTORY_STORE_KEY = 'SVT_HISTORY';
+const SNAIL_STORE_KEY = 'SVT_SNAIL';
+
+let historyState = null;
+let historySaveTimer = 0;
+let historyLastPano = '';
+
+function historyLimits() {
+    const max = Number(CONFIG && CONFIG.HISTORY_MAX);
+    const days = Number(CONFIG && CONFIG.HISTORY_MAX_AGE_DAYS);
+    return {
+        max: Number.isFinite(max) && max > 0 ? Math.min(5000, Math.round(max)) : 500,
+        days: Number.isFinite(days) && days >= 0 ? days : 90,
+    };
+}
+
+function internHistoryText(table, value) {
+    const text = String(value || '').trim();
+    if (!text) return 0;
+    const found = table.indexOf(text);
+    if (found >= 0) return found + 1;
+    table.push(text);
+    return table.length;
+}
+
+function historyText(table, index) {
+    return index > 0 ? (table[index - 1] || '') : '';
+}
+
+function unpackHistoryRow(row, table) {
+    if (!Array.isArray(row) || !row[0]) return null;
+    return {
+        id: String(row[0]),
+        lat: (row[1] || 0) / 1e6,
+        lng: (row[2] || 0) / 1e6,
+        heading: (row[3] || 0) / 100,
+        pitch: (row[4] || 0) / 100,
+        zoom: (row[5] || 0) / 100,
+        region: historyText(table, row[6] || 0),
+        locality: historyText(table, row[7] || 0),
+        seenAt: (row[8] || 0) * 1000,
+        bookAt: (row[9] || 0) * 1000,
+        w: row[10] || 0,
+        h: row[11] || 0,
+        type: row[12] || 2,
+        year: row[13] || 0,
+        month: row[14] || 0,
+    };
+}
+
+function packHistoryRow(rec, table) {
+    return [
+        rec.id,
+        Math.round((rec.lat || 0) * 1e6),
+        Math.round((rec.lng || 0) * 1e6),
+        Math.round((rec.heading || 0) * 100),
+        Math.round((rec.pitch || 0) * 100),
+        Math.round((rec.zoom || 0) * 100),
+        internHistoryText(table, rec.region),
+        internHistoryText(table, rec.locality),
+        rec.seenAt ? Math.round(rec.seenAt / 1000) : 0,
+        rec.bookAt ? Math.round(rec.bookAt / 1000) : 0,
+        rec.w || 0,
+        rec.h || 0,
+        rec.type || 2,
+        rec.year || 0,
+        rec.month || 0,
+    ];
+}
+
+function emptyHistoryState() {
+    return { byId: new Map(), seen: [], books: [] };
+}
+
+function historyCoordPart(n) {
+    const scaled = Math.round(Number(n) * 1e6);
+    return Number.isFinite(scaled) ? String(Math.trunc(scaled / 10)) : '0';
+}
+
+function historyCoordKey(lat, lng) {
+    return historyCoordPart(lat) + ',' + historyCoordPart(lng);
+}
+
+function historyPov(rec) {
+    const heading = Number(rec && rec.heading);
+    const pitch = Number(rec && rec.pitch);
+    const zoom = Number(rec && rec.zoom);
+    return {
+        heading: Number.isFinite(heading) ? heading : 0,
+        pitch: Number.isFinite(pitch) ? Math.max(-90, Math.min(90, pitch)) : 0,
+        zoom: Number.isFinite(zoom) ? zoom : 0,
+    };
+}
+
+function uniqueHistoryIds(ids, state, stamp) {
+    const seen = new Set();
+    const next = [];
+    for (const id of ids) {
+        if (seen.has(id)) continue;
+        const rec = state.byId.get(id);
+        if (!rec || !rec[stamp]) continue;
+        seen.add(id);
+        next.push(id);
+    }
+    return next;
+}
+
+function findHistoryByCoord(state, lat, lng, exceptId) {
+    const key = historyCoordKey(lat, lng);
+    for (const rec of state.byId.values()) {
+        if (exceptId && rec.id === exceptId) continue;
+        if (historyCoordKey(rec.lat, rec.lng) === key) return rec;
+    }
+    return null;
+}
+
+function mergeHistoryRecords(keep, drop) {
+    keep.seenAt = Math.max(keep.seenAt || 0, drop.seenAt || 0);
+    keep.bookAt = Math.max(keep.bookAt || 0, drop.bookAt || 0);
+    if ((drop.seenAt || 0) >= (keep.seenAt || 0)) {
+        keep.heading = drop.heading;
+        keep.pitch = drop.pitch;
+        keep.zoom = drop.zoom;
+        keep.lat = drop.lat;
+        keep.lng = drop.lng;
+        keep.region = drop.region || keep.region;
+        keep.locality = drop.locality || keep.locality;
+    }
+    return keep;
+}
+
+function dedupeHistoryState(state) {
+    const kept = [];
+    for (const rec of [...state.byId.values()].sort((a, b) => (b.seenAt || 0) - (a.seenAt || 0))) {
+        const twin = kept.find((item) => item.id === rec.id || historyCoordKey(item.lat, item.lng) === historyCoordKey(rec.lat, rec.lng));
+        if (!twin) {
+            kept.push(rec);
+            continue;
+        }
+        mergeHistoryRecords(twin, rec);
+        state.byId.delete(rec.id);
+        state.seen = state.seen.filter((id) => id !== rec.id);
+        state.books = state.books.filter((id) => id !== rec.id);
+        if (twin.seenAt && !state.seen.includes(twin.id)) state.seen.push(twin.id);
+        if (twin.bookAt && !state.books.includes(twin.id)) state.books.push(twin.id);
+    }
+    state.seen = uniqueHistoryIds(state.seen, state, 'seenAt');
+    state.books = uniqueHistoryIds(state.books, state, 'bookAt');
+}
+
+function ensureHistoryDeduped() {
+    const state = historyState || loadHistoryState();
+    const before = state.byId.size + ':' + state.seen.join(',') + ':' + state.books.join(',');
+    dedupeHistoryState(state);
+    state.seen.sort((a, b) => (state.byId.get(b).seenAt || 0) - (state.byId.get(a).seenAt || 0));
+    state.books.sort((a, b) => (state.byId.get(b).bookAt || 0) - (state.byId.get(a).bookAt || 0));
+    const after = state.byId.size + ':' + state.seen.join(',') + ':' + state.books.join(',');
+    if (after !== before) persistHistoryState();
+    return state;
+}
+
+function loadHistoryState() {
+    if (historyState) return historyState;
+    historyState = emptyHistoryState();
+    let raw = {};
+    try {
+        raw = window.JSON.parse(GM_getValue(HISTORY_STORE_KEY, '{}')) || {};
+    } catch (e) {
+        raw = {};
+    }
+    const table = Array.isArray(raw.a) ? raw.a : [];
+    const rows = Array.isArray(raw.r) ? raw.r : [];
+    for (const row of rows) {
+        const rec = unpackHistoryRow(row, table);
+        if (!rec) continue;
+        const prev = historyState.byId.get(rec.id);
+        if (prev) {
+            const newer = (rec.seenAt || 0) >= (prev.seenAt || 0) ? rec : prev;
+            newer.seenAt = Math.max(prev.seenAt || 0, rec.seenAt || 0);
+            newer.bookAt = Math.max(prev.bookAt || 0, rec.bookAt || 0);
+            historyState.byId.set(rec.id, newer);
+            continue;
+        }
+        historyState.byId.set(rec.id, rec);
+    }
+    for (const rec of historyState.byId.values()) {
+        if (rec.seenAt) historyState.seen.push(rec.id);
+        if (rec.bookAt) historyState.books.push(rec.id);
+    }
+    const before = historyState.byId.size;
+    dedupeHistoryState(historyState);
+    historyState.seen.sort((a, b) => (historyState.byId.get(b).seenAt || 0) - (historyState.byId.get(a).seenAt || 0));
+    historyState.books.sort((a, b) => (historyState.byId.get(b).bookAt || 0) - (historyState.byId.get(a).bookAt || 0));
+    pruneHistoryState();
+    if (historyState.byId.size !== before) persistHistoryState();
+    return historyState;
+}
+
+function persistHistoryState() {
+    const state = historyState || loadHistoryState();
+    dedupeHistoryState(state);
+    const table = [];
+    const rows = [];
+    for (const rec of state.byId.values()) rows.push(packHistoryRow(rec, table));
+    GM_setValue(HISTORY_STORE_KEY, JSON.stringify({ v: 1, a: table, r: rows }));
+}
+
+function scheduleHistorySave() {
+    if (historySaveTimer) return;
+    historySaveTimer = setTimeout(() => {
+        historySaveTimer = 0;
+        persistHistoryState();
+    }, 180);
+}
+
+function pruneHistoryState() {
+    const state = historyState || loadHistoryState();
+    const { max, days } = historyLimits();
+    const cutoff = days > 0 ? Date.now() - days * 86400000 : 0;
+    state.seen = state.seen.filter((id) => {
+        const rec = state.byId.get(id);
+        if (!rec || !rec.seenAt) return false;
+        if (cutoff && rec.seenAt < cutoff) {
+            rec.seenAt = 0;
+            if (!rec.bookAt) state.byId.delete(id);
+            return false;
+        }
+        return true;
+    });
+    while (state.seen.length > max) {
+        const id = state.seen.pop();
+        const rec = state.byId.get(id);
+        if (!rec) continue;
+        rec.seenAt = 0;
+        if (!rec.bookAt) state.byId.delete(id);
+    }
+    state.books = state.books.filter((id) => state.byId.get(id)?.bookAt);
+}
+
+function historyAddress(rec) {
+    return [rec.locality, rec.region].filter(Boolean).join(', ') || rec.id;
+}
+
+function historyThumbUrl(rec, fallback) {
+    const pov = fallback ? { heading: 0, pitch: 0, zoom: 0 } : historyPov(rec);
+    const fov = Math.max(30, Math.min(120, 180 / Math.pow(2, pov.zoom)));
+    return 'https://streetviewpixels-pa.googleapis.com/v1/thumbnail?panoid=' + encodeURIComponent(rec.id)
+        + '&cb_client=maps_sv.share&w=640&h=240&yaw=' + pov.heading + '&pitch=' + pov.pitch + '&thumbfov=' + fov;
+}
+
+function historyMapsUrl(rec) {
+    const pov = historyPov(rec);
+    const fov = 180 / Math.pow(2, pov.zoom);
+    const tilt = pov.pitch + 90;
+    return 'https://www.google.com/maps/@' + rec.lat + ',' + rec.lng + ',3a,' + fov + 'y,'
+        + pov.heading + 'h,' + tilt + 't/data=!3m6!1e1!3m4!1s' + encodeURIComponent(rec.id)
+        + '!2e0!7i16384!8i8192';
+}
+
+function historyExportItem(rec) {
+    const pov = historyPov(rec);
+    return {
+        lat: rec.lat,
+        lng: rec.lng,
+        heading: pov.heading,
+        pitch: pov.pitch,
+        zoom: pov.zoom,
+        panoId: rec.id,
+    };
+}
+
+function listHistory(kind, query) {
+    const state = ensureHistoryDeduped();
+    pruneHistoryState();
+    const ids = kind === 'bookmark' ? state.books : state.seen;
+    const needle = String(query || '').trim().toLowerCase();
+    const rows = [];
+    const seenIds = new Set();
+    const seenCoords = new Set();
+    for (const id of ids) {
+        const rec = state.byId.get(id);
+        if (!rec || seenIds.has(rec.id)) continue;
+        const coord = historyCoordKey(rec.lat, rec.lng);
+        if (seenCoords.has(coord)) continue;
+        if (needle && !historyAddress(rec).toLowerCase().includes(needle) && !rec.id.toLowerCase().includes(needle)) continue;
+        seenIds.add(rec.id);
+        seenCoords.add(coord);
+        rows.push(rec);
+    }
+    return rows;
+}
+
+function getHistoryRecord(id) {
+    return loadHistoryState().byId.get(id) || null;
+}
+
+function recordStreetViewVisit(location, pov) {
+    if (!location || !location.panoId) return;
+    const state = loadHistoryState();
+    const now = Date.now();
+    let rec = state.byId.get(location.panoId) || null;
+    const twin = findHistoryByCoord(state, location.lat, location.lng, rec && rec.id);
+    if (rec && twin) {
+        mergeHistoryRecords(rec, twin);
+        state.byId.delete(twin.id);
+        state.seen = state.seen.filter((id) => id !== twin.id);
+        state.books = state.books.filter((id) => id !== twin.id);
+        if (rec.bookAt && !state.books.includes(rec.id)) state.books.unshift(rec.id);
+    }
+    if (!rec) rec = twin;
+    if (rec && rec.id !== location.panoId) {
+        const oldId = rec.id;
+        state.byId.delete(oldId);
+        state.seen = state.seen.filter((id) => id !== oldId);
+        state.books = state.books.map((id) => id === oldId ? location.panoId : id);
+        rec.id = location.panoId;
+    }
+    rec = rec || { id: location.panoId, bookAt: 0 };
+    rec.lat = location.lat;
+    rec.lng = location.lng;
+    rec.heading = historyPov({ heading: pov && pov.heading != null ? pov.heading : (location.heading || location.originHeading) }).heading;
+    rec.pitch = historyPov({ pitch: pov && pov.pitch != null ? pov.pitch : location.pitch }).pitch;
+    rec.zoom = historyPov({ zoom: pov && pov.zoom != null ? pov.zoom : location.zoom }).zoom;
+    rec.region = location.region || rec.region || '';
+    rec.locality = location.locality || rec.locality || '';
+    rec.w = location.worldsize ? location.worldsize[1] : rec.w;
+    rec.h = location.worldsize ? location.worldsize[0] : rec.h;
+    rec.type = typeof panoType === 'number' ? panoType : (rec.type || 2);
+    rec.year = location.year || rec.year || 0;
+    rec.month = location.month || rec.month || 0;
+    rec.seenAt = now;
+    state.byId.set(rec.id, rec);
+    state.seen = [rec.id, ...state.seen.filter((id) => id !== rec.id)];
+    historyLastPano = rec.id;
+    pruneHistoryState();
+    scheduleHistorySave();
+}
+
+function touchStreetViewVisit(location, pov) {
+    if (!location || !location.panoId) return;
+    if (historyLastPano !== location.panoId) {
+        recordStreetViewVisit(location, pov);
+        return;
+    }
+    const rec = loadHistoryState().byId.get(location.panoId);
+    if (!rec) {
+        recordStreetViewVisit(location, pov);
+        return;
+    }
+    rec.heading = historyPov({ heading: pov && pov.heading != null ? pov.heading : rec.heading }).heading;
+    rec.pitch = historyPov({ pitch: pov && pov.pitch != null ? pov.pitch : rec.pitch }).pitch;
+    rec.zoom = historyPov({ zoom: pov && pov.zoom != null ? pov.zoom : rec.zoom }).zoom;
+    rec.seenAt = Date.now();
+    scheduleHistorySave();
+}
+
+function setHistoryBookmark(ids, on) {
+    const state = loadHistoryState();
+    const now = Date.now();
+    for (const id of ids) {
+        const rec = state.byId.get(id);
+        if (!rec) continue;
+        rec.bookAt = on ? (rec.bookAt || now) : 0;
+        if (on) state.books = [id, ...state.books.filter((item) => item !== id)];
+        else {
+            state.books = state.books.filter((item) => item !== id);
+            if (!rec.seenAt) state.byId.delete(id);
+        }
+    }
+    persistHistoryState();
+}
+
+function deleteHistoryRecords(ids, kind) {
+    const state = loadHistoryState();
+    for (const id of ids) {
+        const rec = state.byId.get(id);
+        if (!rec) continue;
+        if (kind === 'bookmark') {
+            rec.bookAt = 0;
+            state.books = state.books.filter((item) => item !== id);
+            if (!rec.seenAt) state.byId.delete(id);
+        } else {
+            rec.seenAt = 0;
+            state.seen = state.seen.filter((item) => item !== id);
+            if (!rec.bookAt) state.byId.delete(id);
+        }
+    }
+    persistHistoryState();
+}
+
+function historyPeriodRange(period) {
+    const now = new Date();
+    const startToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+    if (period === 'today') return [startToday, Infinity];
+    if (period === 'yesterday') return [startToday - 86400000, startToday];
+    if (period === 'week') return [startToday - 6 * 86400000, Infinity];
+    if (period === 'month') return [startToday - 29 * 86400000, Infinity];
+    return [0, Infinity];
+}
+
+function historyGroupLabel(ts) {
+    const startToday = new Date();
+    startToday.setHours(0, 0, 0, 0);
+    const day = startToday.getTime();
+    if (ts >= day) return 'Today';
+    if (ts >= day - 86400000) return 'Yesterday';
+    const date = new Date(ts);
+    return date.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric', year: date.getFullYear() !== startToday.getFullYear() ? 'numeric' : undefined });
+}
+
+function formatHistoryTime(ts) {
+    if (!ts) return '';
+    const date = new Date(ts);
+    const startToday = new Date();
+    startToday.setHours(0, 0, 0, 0);
+    const time = date.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
+    if (ts >= startToday.getTime()) return time;
+    return date.toLocaleString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+}
+
+function streetViewDateText() {
+    const selectors = ['span.lchoPb', 'span.mqX5ad', 'div.mqX5ad', 'div.lchoPb', 'div.W0fu2b'];
+    for (const selector of selectors) {
+        const text = document.querySelector(selector)?.textContent?.trim();
+        if (text) return text;
+    }
+    return '';
+}
+
+async function copyStreetViewMetadata() {
+    if (!LOCATION) {
+        showToast('No panorama metadata');
+        return;
+    }
+    const field = CONFIG.COPY_META_FIELD || DEFAULT_CONFIG.COPY_META_FIELD;
+    let text = '';
+    if (field === 'coordinates') text = LOCATION.lat + ', ' + LOCATION.lng;
+    else if (field === 'panoId') text = LOCATION.panoId || '';
+    else if (field === 'countryCode') text = LOCATION.country || '';
+    else if (field === 'countryName') text = LOCATION.country ? await getCountryName(LOCATION.country) : '';
+    else if (field === 'region') text = LOCATION.region || '';
+    else if (field === 'locality') text = LOCATION.locality || '';
+    else if (field === 'road') text = LOCATION.road || '';
+    else if (field === 'date') text = streetViewDateText() || ((LOCATION.year && LOCATION.month) ? LOCATION.year + '-' + LOCATION.month : '');
+    else if (field === 'altitude') text = LOCATION.altitude != null ? String(LOCATION.altitude) : '';
+    else if (field === 'generation') text = LOCATION.generation || '';
+    if (!text) {
+        showToast('No metadata to copy');
+        return;
+    }
+    GM_setClipboard(text, 'text');
+    showToast('Copy Succeeded ✔️');
+}
+
+function readSnailPersist() {
+    try {
+        return window.JSON.parse(GM_getValue(SNAIL_STORE_KEY, 'null'));
+    } catch (e) {
+        return null;
+    }
+}
+
+function writeSnailPersist(value) {
+    GM_setValue(SNAIL_STORE_KEY, JSON.stringify(value));
+}
+
 function cloneKeybind(bind, fallback) {
     const src = bind && typeof bind === 'object' ? bind : fallback;
     return {
@@ -425,11 +985,22 @@ function closeSettingsPanel() {
     if (!root || root.classList.contains('is-leaving')) return;
     root.classList.add('is-leaving');
     root.classList.remove('is-open');
+    if (historyDownloadJob.running) {
+        renderHistoryProgress(historyDownloadJob.done, historyDownloadJob.total, 'Downloading');
+    }
     const finish = () => {
         if (!root.isConnected) return;
+        persistHistoryState();
         stopSettingsPegman(root);
-        if (root.__svtSnailRaf) cancelAnimationFrame(root.__svtSnailRaf);
+        root.__svtSnailCleanup?.();
         if (typeof root.__svtDragCleanup === 'function') root.__svtDragCleanup();
+        if (typeof root.__svtResizeCleanup === 'function') root.__svtResizeCleanup();
+        if (root.__svtSelectDoc) {
+            document.removeEventListener('pointerdown', root.__svtSelectDoc, true);
+            root.__svtSelectDoc = null;
+        }
+        persistSettingsPanelSize(root);
+        root.querySelectorAll('.svt-set-options').forEach((list) => list.remove());
         root.remove();
         document.removeEventListener('keydown', onSettingsPanelKey, true);
     };
@@ -471,33 +1042,6 @@ function onSettingsPanelKey(e) {
     closeSettingsPanel();
 }
 
-function settingsIcon(name) {
-    const icons = {
-        chrono: '<circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/>',
-        measure: '<path d="M4 16l6-6 3 3 7-7"/><path d="M14 6h6v6"/>',
-        integration: '<path d="M8 7h3v3H8z"/><path d="M13 14h3v3h-3z"/><path d="M11 8.5h4V12"/><path d="M9 12v3.5h4"/>',
-        coverage: '<path d="M4 8l8-4 8 4-8 4-8-4z"/><path d="M4 12l8 4 8-4M4 16l8 4 8-4"/>',
-        overlay: '<path d="M4 16c4-8 12-8 16 0"/><circle cx="12" cy="16" r="2"/>',
-        keybinds: '<rect x="3" y="7" width="18" height="11" rx="2"/><path d="M7 11h.01M11 11h.01M15 11h.01M8 14h8"/>',
-        promotion: '<path d="M4 10h16v10H4z"/><path d="M3 7h18v3H3z"/><path d="M12 7v13"/><path d="M12 7H8.5a2.5 2.5 0 1 1 2.5-2.5C11 5.8 12 7 12 7z"/><path d="M12 7h3.5A2.5 2.5 0 1 0 13 4.5C13 5.8 12 7 12 7z"/>',
-        about: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5"/><path d="M12 8h.01"/>',
-        close: '<path d="M7 7l10 10M17 7L7 17"/>',
-        eyeOpen: '<path d="M2.5 12s3.5-5 9.5-5 9.5 5 9.5 5-3.5 5-9.5 5-9.5-5-9.5-5z"/><circle cx="12" cy="12" r="2.5"/>',
-        eyeClosed: '<path d="M3 3l18 18"/><path d="M10.7 7.2A10.7 10.7 0 0 1 12 7c6 0 9.5 5 9.5 5a16 16 0 0 1-2.2 2.5"/><path d="M14.2 14.2A3 3 0 0 1 9.8 9.8"/><path d="M6.3 8.1A16 16 0 0 0 2.5 12S6 17 12 17c1.1 0 2.1-.2 3-.5"/>',
-    };
-    return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${icons[name] || ''}</svg>`;
-}
-
-function aboutIconSvg(name) {
-    const icons = {
-        magnifier: '<svg xmlns="http://www.w3.org/2000/svg" fill="#000000" viewBox="0 0 32 32" aria-hidden="true"><title>magnifier</title><path d="M29.156 29.961l-0.709 0.709c-0.785 0.784-2.055 0.784-2.838 0l-5.676-5.674c-0.656-0.658-0.729-1.644-0.281-2.412l-3.104-3.102c-1.669 1.238-3.728 1.979-5.965 1.979-5.54 0-10.031-4.491-10.031-10.031s4.491-10.032 10.031-10.032c5.541 0 10.031 4.491 10.031 10.032 0 2.579-0.98 4.923-2.58 6.7l3.035 3.035c0.768-0.447 1.754-0.375 2.41 0.283l5.676 5.674c0.784 0.785 0.784 2.056 0.001 2.839zM18.088 11.389c0-4.155-3.369-7.523-7.524-7.523s-7.524 3.367-7.524 7.523 3.368 7.523 7.523 7.523 7.525-3.368 7.525-7.523z"/></svg>',
-        github: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 .5a12 12 0 0 0-3.79 23.39c.6.11.82-.26.82-.58v-2.03c-3.34.73-4.04-1.41-4.04-1.41-.55-1.39-1.34-1.76-1.34-1.76-1.1-.75.08-.74.08-.74 1.21.08 1.85 1.25 1.85 1.25 1.08 1.84 2.84 1.31 3.53 1 .11-.78.42-1.31.76-1.61-2.66-.31-5.46-1.33-5.46-5.93 0-1.31.47-2.38 1.24-3.22-.12-.3-.54-1.55.12-3.22 0 0 1.01-.32 3.3 1.23a11.4 11.4 0 0 1 6 0c2.29-1.55 3.29-1.23 3.29-1.23.67 1.67.25 2.92.13 3.22.77.84 1.23 1.91 1.23 3.22 0 4.61-2.8 5.62-5.47 5.92.43.37.81 1.08.81 2.18v3.24c0 .32.21.69.82.57A12 12 0 0 0 12 .5z"/></svg>',
-        discord: '<svg fill="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path d="M18.942 5.556a16.299 16.299 0 0 0-4.126-1.297c-.178.321-.385.754-.529 1.097a15.175 15.175 0 0 0-4.573 0 11.583 11.583 0 0 0-.535-1.097 16.274 16.274 0 0 0-4.129 1.3c-2.611 3.946-3.319 7.794-2.965 11.587a16.494 16.494 0 0 0 5.061 2.593 12.65 12.65 0 0 0 1.084-1.785 10.689 10.689 0 0 1-1.707-.831c.143-.106.283-.217.418-.331 3.291 1.539 6.866 1.539 10.118 0 .137.114.277.225.418.331-.541.326-1.114.606-1.71.832a12.52 12.52 0 0 0 1.084 1.785 16.46 16.46 0 0 0 5.064-2.595c.415-4.396-.709-8.209-2.973-11.589zM8.678 14.813c-.988 0-1.798-.922-1.798-2.045s.793-2.047 1.798-2.047 1.815.922 1.798 2.047c.001 1.123-.793 2.045-1.798 2.045zm6.644 0c-.988 0-1.798-.922-1.798-2.045s.793-2.047 1.798-2.047 1.815.922 1.798 2.047c0 1.123-.793 2.045-1.798 2.045z"/></svg>',
-        greasyfork: '<svg viewBox="0 0 96 96" aria-hidden="true"><path fill="currentColor" stroke="#000" stroke-width="4" d="M44 29a6.364 6.364 0 0 1 0 9l36 36a3.25 3.25 0 0 1-6.5 6.5l-36-36a6.364 6.364 0 0 1-9 0l-19-19a1.768 1.768 0 0 1 0-2.5l13-13a1.768 1.768 0 0 1 2.5 0z"/></svg>',
-    };
-    return icons[name] || '';
-}
-
 function fillSettingsForm(root, cfg) {
     const set = (id, value) => {
         const el = root.querySelector('#' + id);
@@ -524,6 +1068,14 @@ function fillSettingsForm(root, cfg) {
     setCheck('svt-set-unofficial', cfg.UNOFFICIAL_COVERAGE);
     set('svt-set-filter', (cfg.COVERAGE_STYLE && cfg.COVERAGE_STYLE.filter) || 'all');
     set('svt-set-pegman', cfg.PEGMAN_STYLE || 'auto');
+    set('svt-set-hist-max', cfg.HISTORY_MAX);
+    set('svt-set-hist-age', String(cfg.HISTORY_MAX_AGE_DAYS));
+    set('svt-set-peg-rotate', String(cfg.PEGMAN_ROTATE_SPEED));
+    set('svt-set-peg-dangle', String(cfg.PEGMAN_DANGLE_SPEED));
+    set('svt-set-peg-drop', String(cfg.PEGMAN_DROP_SPEED));
+    set('svt-set-snail-speed', String(cfg.SNAIL_SPEED));
+    setCheck('svt-set-snail-keep', cfg.SNAIL_KEEP_POSITION !== false);
+    set('svt-set-meta-field', cfg.COPY_META_FIELD || DEFAULT_CONFIG.COPY_META_FIELD);
     const api = root.querySelector('#svt-set-api');
     if (api) api.type = cfg.MAP_MAKING_API_KEY === 'PASTE_YOUR_KEY_HERE' ? 'text' : 'password';
     fillSettingsKeybinds(root, cfg);
@@ -541,8 +1093,14 @@ function readSettingsForm(root) {
         root.querySelectorAll('[data-pane]').forEach((pane) => pane.classList.toggle('is-active', pane.dataset.pane === section));
     };
     if (isNaN(accuracy) || accuracy <= 0 || !Number.isInteger(accuracy)) {
-        jump('measure');
+        jump('general');
         error.textContent = 'Accuracy must be a positive integer.';
+        return null;
+    }
+    const histMax = parseInt(val('svt-set-hist-max'), 10);
+    if (isNaN(histMax) || histMax < 10 || histMax > 5000 || !Number.isInteger(histMax)) {
+        jump('general');
+        error.textContent = 'History max locations must be an integer between 10 and 5000.';
         return null;
     }
     if (isNaN(recentMaps) || recentMaps <= 0 || recentMaps > 10 || !Number.isInteger(recentMaps)) {
@@ -582,12 +1140,20 @@ function readSettingsForm(root) {
         OSM_ADDRESS: checked('svt-set-osm'),
         COVERAGE_STYLE: { ...getCoverageStyleConfig(), filter: val('svt-set-filter') },
         PEGMAN_STYLE: val('svt-set-pegman') || 'auto',
+        HISTORY_MAX: histMax,
+        HISTORY_MAX_AGE_DAYS: Number(val('svt-set-hist-age')),
+        PEGMAN_ROTATE_SPEED: Number(val('svt-set-peg-rotate')),
+        PEGMAN_DANGLE_SPEED: Number(val('svt-set-peg-dangle')),
+        PEGMAN_DROP_SPEED: Number(val('svt-set-peg-drop')),
+        SNAIL_SPEED: Number(val('svt-set-snail-speed')),
+        SNAIL_KEEP_POSITION: checked('svt-set-snail-keep'),
+        COPY_META_FIELD: val('svt-set-meta-field') || DEFAULT_CONFIG.COPY_META_FIELD,
         KEYBINDS: keybinds,
     };
 }
 
 function enhanceSettingsSelects(root) {
-    root.querySelectorAll('select:not([data-svt-custom])').forEach((select) => {
+    root.querySelectorAll('select:not([data-svt-custom]):not(#svt-hist-period)').forEach((select) => {
         select.dataset.svtCustom = '1';
         const wrap = document.createElement('span');
         wrap.className = 'svt-set-custom-select';
@@ -600,6 +1166,7 @@ function enhanceSettingsSelects(root) {
         list.className = 'svt-set-options';
         wrap.appendChild(trigger);
         wrap.appendChild(list);
+        list.hidden = true;
         const sync = () => {
             trigger.textContent = select.options[select.selectedIndex]?.text || '';
             list.innerHTML = '';
@@ -614,20 +1181,58 @@ function enhanceSettingsSelects(root) {
                 item.addEventListener('click', () => {
                     select.value = option.value;
                     select.dispatchEvent(new Event('change', { bubbles: true }));
-                    list.classList.remove('is-open');
+                    closeList();
                     sync();
                 });
                 list.appendChild(item);
             });
         };
+        const closeList = () => {
+            list.classList.remove('is-open', 'is-up');
+            list.hidden = true;
+            if (list.parentNode !== wrap) wrap.appendChild(list);
+        };
+        const placeList = () => {
+            root.appendChild(list);
+            const rect = trigger.getBoundingClientRect();
+            const spaceBelow = window.innerHeight - rect.bottom - 8;
+            const spaceAbove = rect.top - 8;
+            list.hidden = false;
+            const need = Math.min(180, list.scrollHeight || 180);
+            const openUp = spaceBelow < need && spaceAbove > spaceBelow;
+            list.classList.toggle('is-up', openUp);
+            list.style.position = 'fixed';
+            list.style.left = rect.left + 'px';
+            list.style.width = Math.max(rect.width, 160) + 'px';
+            list.style.maxHeight = Math.max(96, Math.min(180, openUp ? spaceAbove : spaceBelow)) + 'px';
+            list.style.top = openUp ? 'auto' : (rect.bottom + 4) + 'px';
+            list.style.bottom = openUp ? (window.innerHeight - rect.top + 4) + 'px' : 'auto';
+            list.style.zIndex = '100060';
+        };
         trigger.addEventListener('click', (e) => {
             e.stopPropagation();
-            root.querySelectorAll('.svt-set-options.is-open').forEach((open) => { if (open !== list) open.classList.remove('is-open'); });
-            list.classList.toggle('is-open');
+            const open = !list.classList.contains('is-open');
+            root.querySelectorAll('.svt-set-options.is-open').forEach((other) => {
+                other.classList.remove('is-open', 'is-up');
+                other.hidden = true;
+            });
+            if (open) {
+                list.classList.add('is-open');
+                placeList();
+            } else closeList();
         });
         select.addEventListener('change', sync);
+        wrap.__svtCloseList = closeList;
+        wrap.__svtPlaceList = placeList;
         sync();
     });
+    if (!root.__svtSelectDoc) {
+        root.__svtSelectDoc = (e) => {
+            if (e.target.closest('.svt-set-custom-select, .svt-set-options')) return;
+            root.querySelectorAll('.svt-set-custom-select').forEach((wrap) => wrap.__svtCloseList?.());
+        };
+        document.addEventListener('pointerdown', root.__svtSelectDoc, true);
+    }
 }
 
 function showSettingsPopup() {
@@ -642,16 +1247,14 @@ function showSettingsPopup() {
     root.innerHTML = `
         <div class="svt-set-backdrop" data-act="close"></div>
         <div class="svt-set-shell" role="dialog" aria-modal="true" aria-labelledby="svt-set-title" tabindex="-1">
+          <div class="svt-set-surface">
             <div class="svt-set-frame" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
             <div class="svt-set-grid" aria-hidden="true"></div>
             <div class="svt-set-scan" aria-hidden="true"></div>
             <div class="svt-set-beam" aria-hidden="true"></div>
             <div class="svt-set-orbit" aria-hidden="true"><i></i><i></i><i></i></div>
-            <div class="svt-set-pegman" aria-hidden="true"></div>
             <header class="svt-set-head">
-                <div class="svt-set-compass" aria-hidden="true">
-                    <span></span><span></span><em></em><b></b>
-                </div>
+                <div class="svt-set-pegman" aria-hidden="true"></div>
                 <div class="svt-set-titles">
                     <p>Google Street View Toolkit</p>
                     <h2 id="svt-set-title">Configuration</h2>
@@ -661,8 +1264,9 @@ function showSettingsPopup() {
             </header>
             <div class="svt-set-body">
                 <nav class="svt-set-nav" aria-label="Settings sections">
-                    <button type="button" class="is-active" data-section="chrono">${settingsIcon('chrono')}<span>Chronograph</span></button>
-                    <button type="button" data-section="measure">${settingsIcon('measure')}<span>Measure</span></button>
+                    <label class="svt-set-find">${settingsIcon('search')}<input id="svt-set-find" type="search" placeholder="Find a setting"></label>
+                    <button type="button" class="is-active" data-section="general">${settingsIcon('general')}<span>General</span></button>
+                    <button type="button" data-section="history">${settingsIcon('history')}<span>History</span></button>
                     <button type="button" data-section="integration">${settingsIcon('integration')}<span>Integration</span></button>
                     <button type="button" data-section="overlay">${settingsIcon('overlay')}<span>Overlay</span></button>
                     <button type="button" data-section="coverage">${settingsIcon('coverage')}<span>Coverage</span></button>
@@ -671,8 +1275,8 @@ function showSettingsPopup() {
                     <button type="button" data-section="about">${settingsIcon('about')}<span>About</span></button>
                 </nav>
                 <div class="svt-set-main">
-                    <section class="svt-set-pane is-active" data-pane="chrono">
-                        <h3>${settingsIcon('chrono')}<span>Time imprint</span></h3>
+                    <section class="svt-set-pane is-active" data-pane="general">
+                        <h3>${settingsIcon('general')}<span>General</span></h3>
                         <label>Date format<select id="svt-set-date">
                             <option value="0">Default (locale)</option>
                             <option value="1">yyyy-mm-dd</option>
@@ -687,16 +1291,60 @@ function showSettingsPopup() {
                             <option value="1">24-hour (hh:mm:ss)</option>
                             <option value="2">12-hour (hh:mm:ss AM/PM)</option>
                         </select></label>
-                    </section>
-                    <section class="svt-set-pane" data-pane="measure">
-                        <h3>${settingsIcon('measure')}<span>Measure</span></h3>
                         <label>Accuracy (seconds)<input id="svt-set-accuracy" type="number" min="1" max="60" step="1"></label>
                         <label>Search radius (meters)<input id="svt-set-radius" type="number" min="5" max="200" step="1"></label>
                         <label>Length units<select id="svt-set-units">
                             <option value="METERS">Meters</option>
                             <option value="Imperial">Imperial</option>
                         </select></label>
+                        <label>History max locations<input id="svt-set-hist-max" type="number" min="10" max="5000" step="1"></label>
+                        <label>History max age<select id="svt-set-hist-age">
+                            <option value="0">Unlimited</option>
+                            <option value="7">7 days</option>
+                            <option value="30">30 days</option>
+                            <option value="90">90 days</option>
+                            <option value="180">180 days</option>
+                            <option value="365">365 days</option>
+                        </select></label>
+                        <label>Pegman rotate speed<select id="svt-set-peg-rotate">
+                            <option value="0.5">0.5×</option>
+                            <option value="1">1×</option>
+                            <option value="1.5">1.5×</option>
+                            <option value="2">2×</option>
+                        </select></label>
+                        <label>Pegman dangling speed<select id="svt-set-peg-dangle">
+                            <option value="0.5">0.5×</option>
+                            <option value="1">1×</option>
+                            <option value="1.5">1.5×</option>
+                            <option value="2">2×</option>
+                        </select></label>
+                        <label>Pegman dropping speed<select id="svt-set-peg-drop">
+                            <option value="0.5">0.5×</option>
+                            <option value="1">1×</option>
+                            <option value="1.5">1.5×</option>
+                            <option value="2">2×</option>
+                        </select></label>
+                        <label>Snail speed<select id="svt-set-snail-speed">
+                            <option value="0.5">0.5×</option>
+                            <option value="1">1×</option>
+                            <option value="1.5">1.5×</option>
+                            <option value="2">2×</option>
+                        </select></label>
+                        <label class="svt-set-row">Keep snail position<span class="svt-set-switch"><input id="svt-set-snail-keep" type="checkbox"><i></i></span></label>
+                        <label>Copy metadata field<select id="svt-set-meta-field">
+                            <option value="coordinates">Coordinates (lat, lng)</option>
+                            <option value="panoId">Pano ID</option>
+                            <option value="countryCode">Country code</option>
+                            <option value="countryName">Country name</option>
+                            <option value="region">Region</option>
+                            <option value="locality">Locality</option>
+                            <option value="road">Road name</option>
+                            <option value="date">Date</option>
+                            <option value="altitude">Altitude</option>
+                            <option value="generation">Generation</option>
+                        </select></label>
                     </section>
+                    ${historyPaneHtml()}
                     <section class="svt-set-pane" data-pane="integration">
                         <h3>${settingsIcon('integration')}<span>Integration</span></h3>
                         <label>MapMaking API key<span class="svt-set-api-field"><input id="svt-set-api" type="password" autocomplete="off" placeholder="Enter your API key"><button type="button" class="svt-set-api-toggle" aria-label="Show API key" aria-pressed="false">${settingsIcon('eyeClosed')}</button></span></label>
@@ -715,7 +1363,7 @@ function showSettingsPopup() {
                         <label class="svt-set-row">Fallback to OSM address<span class="svt-set-switch"><input id="svt-set-osm" type="checkbox"><i></i></span></label>
                     </section>
                     <section class="svt-set-pane" data-pane="overlay">
-                        <h3>${settingsIcon('overlay')}<span>Scene overlay</span></h3>
+                        <h3>${settingsIcon('overlay')}<span>Street View overlay</span></h3>
                         <label class="svt-set-row">Road name labels<span class="svt-set-switch"><input id="svt-set-labels" type="checkbox"><i></i></span></label>
                         <label class="svt-set-row">3D road name labels<span class="svt-set-switch"><input id="svt-set-labels-3d" type="checkbox"><i></i></span></label>
                         <label class="svt-set-row">Points of interest<span class="svt-set-switch"><input id="svt-set-poi" type="checkbox"><i></i></span></label>
@@ -783,8 +1431,8 @@ function showSettingsPopup() {
                             <div class="svt-set-about-divider"></div>
                             <div class="svt-set-about-links">
                                 <a href="https://github.com/Saka1zum1/goole-streetview-toolkit/" target="_blank" rel="noopener noreferrer">${aboutIconSvg('github')}<span>GitHub</span></a>
-                                <a href="https://greasyfork.org/users/1179204" target="_blank" rel="noopener noreferrer">${aboutIconSvg('greasyfork')}<span>Greasy Fork</span></a>
-                                <a href="https://discord.com/channels/867130388777926687/867130389222916158" target="_blank" rel="noopener noreferrer">${aboutIconSvg('discord')}<span>Discord</span></a>
+                                <a href="https://greasyfork.org/users/en/scripts/497741" target="_blank" rel="noopener noreferrer">${aboutIconSvg('greasyfork')}<span>Greasy Fork</span></a>
+                                <a href="https://discord.gg/KBr4aJCaFe" target="_blank" rel="noopener noreferrer">${aboutIconSvg('discord')}<span>Discord</span></a>
                             </div>
                             <div class="svt-set-about-footer">Made for the Virtual Streets community</div>
                         </article>
@@ -793,9 +1441,16 @@ function showSettingsPopup() {
             </div>
             <footer class="svt-set-foot">
                 <p class="svt-set-error" role="alert"></p>
-                <button type="button" class="svt-set-btn ghost" data-act="reset">Restore defaults</button>
+                <button type="button" class="svt-set-btn ghost" data-act="reset">Restore section</button>
                 <button type="button" class="svt-set-btn primary" data-act="save">Save configuration</button>
             </footer>
+          </div>
+          <i class="svt-set-resize" data-resize="e" aria-hidden="true"></i>
+          <i class="svt-set-resize" data-resize="s" aria-hidden="true"></i>
+          <i class="svt-set-resize" data-resize="se" aria-hidden="true"></i>
+          <button type="button" class="svt-set-snail" aria-label="Pause snail">
+            <img src="https://cdn.discordapp.com/emojis/985679874909962331.webp" alt="" draggable="false">
+          </button>
         </div>`;
 
     document.body.appendChild(root);
@@ -805,6 +1460,9 @@ function showSettingsPopup() {
     }
     fillSettingsForm(root, CONFIG);
     enhanceSettingsSelects(root);
+    bindSettingsFieldReset(root);
+    bindSettingsFind(root);
+    restoreSettingsPanelSize(root);
     pegmanSelect?.addEventListener('change', () => {
         root.dataset.pegmanPreview = pegmanSelect.value || 'auto';
         startSettingsPegman(root);
@@ -821,7 +1479,9 @@ function showSettingsPopup() {
         });
     }
     startSettingsPegman(root);
+    startSettingsSnail(root);
     enableSettingsDrag(root);
+    bindHistoryPane(root);
     document.addEventListener('keydown', onSettingsPanelKey, true);
     requestAnimationFrame(() => root.classList.add('is-open'));
     root.querySelector('.svt-set-shell').focus();
@@ -838,6 +1498,7 @@ function showSettingsPopup() {
         if (nav) {
             root.querySelectorAll('[data-section]').forEach((btn) => btn.classList.toggle('is-active', btn === nav));
             root.querySelectorAll('[data-pane]').forEach((pane) => pane.classList.toggle('is-active', pane.dataset.pane === nav.dataset.section));
+            if (nav.dataset.section === 'history') renderHistoryList(root);
             return;
         }
         const act = e.target.closest('[data-act]')?.dataset.act;
@@ -850,82 +1511,326 @@ function showSettingsPopup() {
             CONFIG = next;
             applyCoverageRuntime(next.COVERAGE_STYLE, prevStyleKey);
             savePegmanStyle(next.PEGMAN_STYLE);
+            pruneHistoryState();
+            persistHistoryState();
             scheduleMinimapMeasureRedraw();
             root.classList.add('is-saved');
             root.querySelector('.svt-set-status span').textContent = 'Configuration saved';
             setTimeout(closeSettingsPanel, 720);
         } else if (act === 'reset') {
-            const resetConfig = {
-                ...DEFAULT_CONFIG,
-                COVERAGE_STYLE: { ...getCoverageStyleConfig(), filter: DEFAULT_COVERAGE_STYLE.filter },
-                KEYBINDS: mergeKeybinds(DEFAULT_CONFIG.KEYBINDS),
-            };
-            GM_setValue('PANO_DETECTIVE_CONFIG', JSON.stringify(resetConfig));
-            CONFIG = resetConfig;
-            applyCoverageRuntime(resetConfig.COVERAGE_STYLE);
-            savePegmanStyle(resetConfig.PEGMAN_STYLE || 'auto');
-            scheduleMinimapMeasureRedraw();
-            fillSettingsForm(root, CONFIG);
-            startSettingsPegman(root);
-            root.querySelector('.svt-set-error').textContent = '';
-            root.querySelector('.svt-set-status span').textContent = 'Defaults restored';
+            restoreSettingsSection(root);
+        } else if (e.target.closest('[data-reset-field]')) {
+            resetSettingsField(root, e.target.closest('[data-reset-field]').dataset.resetField);
         }
     });
+}
+
+const SETTINGS_SECTION_FIELDS = {
+    general: ['svt-set-date', 'svt-set-time', 'svt-set-accuracy', 'svt-set-radius', 'svt-set-units', 'svt-set-hist-max', 'svt-set-hist-age', 'svt-set-peg-rotate', 'svt-set-peg-dangle', 'svt-set-peg-drop', 'svt-set-snail-speed', 'svt-set-snail-keep', 'svt-set-meta-field'],
+    integration: ['svt-set-api', 'svt-set-recent', 'svt-set-fullcheck', 'svt-set-nearby', 'svt-set-osm'],
+    overlay: ['svt-set-labels', 'svt-set-labels-3d', 'svt-set-poi'],
+    coverage: ['svt-set-unofficial', 'svt-set-coverage', 'svt-set-filter', 'svt-set-pegman'],
+};
+
+function settingsFieldValue(el) {
+    if (!el) return '';
+    return el.type === 'checkbox' ? el.checked : String(el.value);
+}
+
+function bindSettingsFieldReset(root) {
+    root.__svtFieldBaseline = {};
+    root.querySelectorAll('.svt-set-pane input, .svt-set-pane select').forEach((el) => {
+        if (!el.id || el.id === 'svt-hist-query' || el.id === 'svt-set-find') return;
+        root.__svtFieldBaseline[el.id] = settingsFieldValue(el);
+        const host = el.closest('label') || el.parentElement;
+        if (!host || host.querySelector('[data-reset-field="' + el.id + '"]')) return;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'svt-set-field-reset';
+        btn.dataset.resetField = el.id;
+        btn.hidden = true;
+        btn.title = 'Reset';
+        btn.innerHTML = settingsIcon('reload');
+        host.appendChild(btn);
+    });
+    const sync = () => {
+        root.querySelectorAll('[data-reset-field]').forEach((btn) => {
+            const el = root.querySelector('#' + btn.dataset.resetField);
+            btn.hidden = !el || settingsFieldValue(el) === root.__svtFieldBaseline[btn.dataset.resetField];
+        });
+        root.querySelectorAll('.svt-set-custom-select').forEach((wrap) => {
+            const select = wrap.querySelector('select');
+            const btn = wrap.parentElement?.querySelector('[data-reset-field="' + select?.id + '"]');
+            if (btn && select) btn.hidden = settingsFieldValue(select) === root.__svtFieldBaseline[select.id];
+        });
+    };
+    root.addEventListener('input', sync);
+    root.addEventListener('change', sync);
+    root.__svtSyncFieldReset = sync;
+}
+
+function resetSettingsField(root, id) {
+    const el = root.querySelector('#' + id);
+    if (!el || !root.__svtFieldBaseline) return;
+    const value = root.__svtFieldBaseline[id];
+    if (el.type === 'checkbox') el.checked = !!value;
+    else el.value = value;
+    el.dispatchEvent(new Event('change', { bubbles: true }));
+    root.__svtSyncFieldReset?.();
+}
+
+function restoreSettingsSection(root) {
+    const section = root.querySelector('[data-section].is-active')?.dataset.section;
+    if (section === 'keybinds') {
+        fillSettingsKeybinds(root, DEFAULT_CONFIG);
+    } else {
+        const fields = SETTINGS_SECTION_FIELDS[section] || [];
+        const current = readSettingsForm(root) || { ...CONFIG };
+        const next = { ...current };
+        const defaults = {
+            DATE_FORMAT: DEFAULT_CONFIG.DATE_FORMAT,
+            TIME_FORMAT: DEFAULT_CONFIG.TIME_FORMAT,
+            ACCURACY: DEFAULT_CONFIG.ACCURACY,
+            SEARCH_RADIUS: DEFAULT_CONFIG.SEARCH_RADIUS,
+            LENGTH_UNITS: DEFAULT_CONFIG.LENGTH_UNITS,
+            HISTORY_MAX: DEFAULT_CONFIG.HISTORY_MAX,
+            HISTORY_MAX_AGE_DAYS: DEFAULT_CONFIG.HISTORY_MAX_AGE_DAYS,
+            PEGMAN_ROTATE_SPEED: DEFAULT_CONFIG.PEGMAN_ROTATE_SPEED,
+            PEGMAN_DANGLE_SPEED: DEFAULT_CONFIG.PEGMAN_DANGLE_SPEED,
+            PEGMAN_DROP_SPEED: DEFAULT_CONFIG.PEGMAN_DROP_SPEED,
+            SNAIL_SPEED: DEFAULT_CONFIG.SNAIL_SPEED,
+            SNAIL_KEEP_POSITION: DEFAULT_CONFIG.SNAIL_KEEP_POSITION,
+            MAP_MAKING_API_KEY: DEFAULT_CONFIG.MAP_MAKING_API_KEY,
+            NUMBER_OF_RECENT_MAPS: DEFAULT_CONFIG.NUMBER_OF_RECENT_MAPS,
+            FULL_CHECK: DEFAULT_CONFIG.FULL_CHECK,
+            NEARBY_CHECK: DEFAULT_CONFIG.NEARBY_CHECK,
+            OSM_ADDRESS: DEFAULT_CONFIG.OSM_ADDRESS,
+            ROAD_NAME_LABELS_VISIBILITY: DEFAULT_CONFIG.ROAD_NAME_LABELS_VISIBILITY,
+            ROAD_NAME_LABELS_3D_VISIBILITY: DEFAULT_CONFIG.ROAD_NAME_LABELS_3D_VISIBILITY,
+            POI_VISIBILITY: DEFAULT_CONFIG.POI_VISIBILITY,
+            UNOFFICIAL_COVERAGE: DEFAULT_CONFIG.UNOFFICIAL_COVERAGE,
+            COVERAGE_PREFERENCE: DEFAULT_CONFIG.COVERAGE_PREFERENCE,
+            COVERAGE_STYLE: { ...CONFIG.COVERAGE_STYLE, filter: DEFAULT_CONFIG.COVERAGE_STYLE.filter },
+            PEGMAN_STYLE: DEFAULT_CONFIG.PEGMAN_STYLE,
+        };
+        fillSettingsForm(root, { ...CONFIG, ...current, ...pickSectionDefaults(section, defaults) });
+        root.querySelectorAll('select').forEach((select) => select.dispatchEvent(new Event('change', { bubbles: true })));
+        void fields;
+        void next;
+    }
+    root.querySelector('.svt-set-error').textContent = '';
+    root.querySelector('.svt-set-status span').textContent = 'Section defaults restored';
+    root.__svtSyncFieldReset?.();
+    if (section === 'coverage') startSettingsPegman(root);
+}
+
+function pickSectionDefaults(section, defaults) {
+    if (section === 'general') {
+        return {
+            DATE_FORMAT: defaults.DATE_FORMAT, TIME_FORMAT: defaults.TIME_FORMAT, ACCURACY: defaults.ACCURACY,
+            SEARCH_RADIUS: defaults.SEARCH_RADIUS, LENGTH_UNITS: defaults.LENGTH_UNITS,
+            HISTORY_MAX: defaults.HISTORY_MAX, HISTORY_MAX_AGE_DAYS: defaults.HISTORY_MAX_AGE_DAYS,
+            PEGMAN_ROTATE_SPEED: defaults.PEGMAN_ROTATE_SPEED, PEGMAN_DANGLE_SPEED: defaults.PEGMAN_DANGLE_SPEED,
+            PEGMAN_DROP_SPEED: defaults.PEGMAN_DROP_SPEED, SNAIL_SPEED: defaults.SNAIL_SPEED,
+            SNAIL_KEEP_POSITION: defaults.SNAIL_KEEP_POSITION,
+            COPY_META_FIELD: DEFAULT_CONFIG.COPY_META_FIELD,
+        };
+    }
+    if (section === 'integration') {
+        return {
+            MAP_MAKING_API_KEY: defaults.MAP_MAKING_API_KEY, NUMBER_OF_RECENT_MAPS: defaults.NUMBER_OF_RECENT_MAPS,
+            FULL_CHECK: defaults.FULL_CHECK, NEARBY_CHECK: defaults.NEARBY_CHECK, OSM_ADDRESS: defaults.OSM_ADDRESS,
+        };
+    }
+    if (section === 'overlay') {
+        return {
+            ROAD_NAME_LABELS_VISIBILITY: defaults.ROAD_NAME_LABELS_VISIBILITY,
+            ROAD_NAME_LABELS_3D_VISIBILITY: defaults.ROAD_NAME_LABELS_3D_VISIBILITY,
+            POI_VISIBILITY: defaults.POI_VISIBILITY,
+        };
+    }
+    if (section === 'coverage') {
+        return {
+            UNOFFICIAL_COVERAGE: defaults.UNOFFICIAL_COVERAGE,
+            COVERAGE_PREFERENCE: defaults.COVERAGE_PREFERENCE,
+            COVERAGE_STYLE: defaults.COVERAGE_STYLE,
+            PEGMAN_STYLE: defaults.PEGMAN_STYLE,
+        };
+    }
+    return {};
+}
+
+function bindSettingsFind(root) {
+    const input = root.querySelector('#svt-set-find');
+    if (!input) return;
+    input.addEventListener('input', () => {
+        const q = input.value.trim().toLowerCase();
+        root.querySelectorAll('.svt-set-pane label, .svt-set-pane h3, .svt-set-bindrow').forEach((node) => {
+            node.classList.toggle('is-miss', !!q && !node.textContent.toLowerCase().includes(q));
+        });
+        if (!q) return;
+        const hit = Array.from(root.querySelectorAll('.svt-set-pane')).find((pane) =>
+            pane.textContent.toLowerCase().includes(q)
+        );
+        if (!hit) return;
+        root.querySelectorAll('[data-section]').forEach((btn) => btn.classList.toggle('is-active', btn.dataset.section === hit.dataset.pane));
+        root.querySelectorAll('[data-pane]').forEach((pane) => pane.classList.toggle('is-active', pane === hit));
+        hit.querySelector('label:not(.is-miss)')?.scrollIntoView({ block: 'nearest' });
+    });
+}
+
+function persistSettingsPanelSize(root) {
+    const shell = root.querySelector('.svt-set-shell');
+    if (!shell || !root.classList.contains('has-resized')) return;
+    GM_setValue('SVT_SET_SIZE', JSON.stringify({ w: shell.offsetWidth, h: shell.offsetHeight }));
+}
+
+function restoreSettingsPanelSize(root) {
+    let saved = null;
+    try { saved = JSON.parse(GM_getValue('SVT_SET_SIZE', 'null')); } catch (e) {}
+    if (!saved || !saved.w || !saved.h) {
+        enableSettingsResize(root);
+        return;
+    }
+    const shell = root.querySelector('.svt-set-shell');
+    const inset = parseFloat(getComputedStyle(root).paddingLeft) || 32;
+    shell.style.width = Math.min(saved.w, window.innerWidth - inset * 2) + 'px';
+    shell.style.height = Math.min(saved.h, window.innerHeight - inset * 2) + 'px';
+    root.classList.add('has-resized');
+    enableSettingsResize(root);
+}
+
+function enableSettingsResize(root) {
+    const shell = root.querySelector('.svt-set-shell');
+    if (!shell) return;
+    let resize = null;
+    const onMove = (e) => {
+        if (!resize || e.pointerId !== resize.id) return;
+        const inset = parseFloat(getComputedStyle(root).paddingLeft) || 32;
+        const maxW = window.innerWidth - inset * 2;
+        const maxH = window.innerHeight - inset * 2;
+        let w = resize.w;
+        let h = resize.h;
+        if (resize.dir.includes('e')) w = resize.w + (e.clientX - resize.x);
+        if (resize.dir.includes('s')) h = resize.h + (e.clientY - resize.y);
+        shell.style.width = Math.max(520, Math.min(maxW, w)) + 'px';
+        shell.style.height = Math.max(420, Math.min(maxH, h)) + 'px';
+        root.classList.add('has-resized', 'has-dragged');
+        if (shell.style.position !== 'fixed') {
+            const rect = shell.getBoundingClientRect();
+            shell.style.position = 'fixed';
+            shell.style.left = rect.left + 'px';
+            shell.style.top = rect.top + 'px';
+            shell.style.margin = '0';
+        }
+    };
+    const onUp = (e) => {
+        if (!resize || (e.pointerId && e.pointerId !== resize.id)) return;
+        resize = null;
+        persistSettingsPanelSize(root);
+    };
+    const onDown = (e) => {
+        const handle = e.target.closest('[data-resize]');
+        if (!handle || e.button !== 0) return;
+        const rect = shell.getBoundingClientRect();
+        resize = { id: e.pointerId, dir: handle.dataset.resize, x: e.clientX, y: e.clientY, w: rect.width, h: rect.height };
+        handle.setPointerCapture?.(e.pointerId);
+        e.preventDefault();
+        e.stopPropagation();
+    };
+    shell.addEventListener('pointerdown', onDown);
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+    root.__svtResizeCleanup = () => {
+        shell.removeEventListener('pointerdown', onDown);
+        window.removeEventListener('pointermove', onMove);
+        window.removeEventListener('pointerup', onUp);
+        root.__svtResizeCleanup = null;
+    };
 }
 
 function startSettingsSnail(root) {
     const snail = root.querySelector('.svt-set-snail');
     const shell = root.querySelector('.svt-set-shell');
     if (!snail || !shell) return;
-    snail.style.left = '-9999px';
-    snail.style.top = '-9999px';
-    snail.style.opacity = '1';
-    snail.style.visibility = 'visible';
-    const started = performance.now();
-    const duration = 96000;
-    const halfSize = snail.offsetWidth ? snail.offsetWidth / 2 : 14;
-    const tick = (now) => {
-        if (!root.isConnected) return;
-        const rect = shell.getBoundingClientRect();
-        if (rect.width <= 0 || rect.height <= 0) {
-            root.__svtSnailRaf = requestAnimationFrame(tick);
+    root.__svtSnailCleanup?.();
+
+    // Shell-local coordinates follow a drag even when playback is paused.
+    // Expand the corner radii too, keeping the image tangent to the outside.
+    const fitTrack = () => {
+        const style = getComputedStyle(shell);
+        const w = parseFloat(style.width);
+        const h = parseFloat(style.height);
+        const r = parseFloat(style.borderTopLeftRadius);
+        const d = snail.offsetWidth / 2;
+        const arc = `A ${r + d} ${r + d} 0 0 0`;
+        const path = [
+            `M ${w - r} ${-d}`,
+            `H ${r} ${arc} ${-d} ${r}`,
+            `V ${h - r} ${arc} ${r} ${h + d}`,
+            `H ${w - r} ${arc} ${w + d} ${h - r}`,
+            `V ${r} ${arc} ${w - r} ${-d} Z`,
+        ];
+        snail.style.offsetPath = `path("${path.join(' ')}")`;
+    };
+    fitTrack();
+    const observer = new ResizeObserver(fitTrack);
+    observer.observe(shell);
+    observer.observe(snail);
+
+    // Percentage distance keeps phase and automatically scales px/s with the track.
+    const crawl = snail.animate({ offsetDistance: ['0%', '100%'] }, {
+        duration: Math.round(96000 / animSpeed('SNAIL_SPEED')), iterations: Infinity, easing: 'linear',
+    });
+    if (CONFIG.SNAIL_KEEP_POSITION) {
+        const saved = readSnailPersist();
+        if (saved && Number.isFinite(saved.time)) crawl.currentTime = saved.time;
+        if (saved && saved.paused) crawl.pause();
+    }
+    let boostFrame = 0;
+    let lastTap = -Infinity;
+    const setPaused = paused => {
+        if (paused) crawl.pause();
+        else crawl.play();
+        const action = paused ? 'Resume snail' : 'Pause snail';
+        snail.setAttribute('aria-label', action);
+        snail.title = action + ' · Double-click to speed up';
+        snail.classList.toggle('is-paused', paused);
+    };
+    setPaused(window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+
+    snail.addEventListener('click', e => {
+        e.stopPropagation();
+        cancelAnimationFrame(boostFrame);
+        crawl.updatePlaybackRate(1);
+        // Stop on the first click so the moving target stays under the pointer.
+        const doubleTap = e.timeStamp - lastTap <= 320;
+        lastTap = doubleTap ? -Infinity : e.timeStamp;
+        if (!doubleTap) {
+            setPaused(crawl.playState !== 'paused');
             return;
         }
-        const perimeter = 2 * (rect.width + rect.height);
-        let distance = ((now - started) % duration) / duration * perimeter;
-        let x, y, rotation;
-        if (distance <= rect.width) {
-            x = rect.right - distance;
-            y = rect.top;
-            rotation = 0;
-        } else {
-            distance -= rect.width;
-            if (distance <= rect.height) {
-                x = rect.left;
-                y = rect.top + distance;
-                rotation = 90;
-            } else {
-                distance -= rect.height;
-                if (distance <= rect.width) {
-                    x = rect.left + distance;
-                    y = rect.bottom;
-                    rotation = 180;
-                } else {
-                    distance -= rect.width;
-                    x = rect.right;
-                    y = rect.bottom - distance;
-                    rotation = 270;
-                }
-            }
+        setPaused(false);
+        const start = performance.now();
+        const decay = now => {
+            const remaining = Math.max(0, 1 - Math.max(0, now - start) / 1000);
+            crawl.updatePlaybackRate(1 + 7 * remaining ** 2);
+            if (remaining > 0) boostFrame = requestAnimationFrame(decay);
+        };
+        decay(start);
+    });
+    snail.addEventListener('dblclick', e => e.stopPropagation());
+    root.__svtSnailCleanup = () => {
+        if (CONFIG.SNAIL_KEEP_POSITION) {
+            writeSnailPersist({
+                time: crawl.currentTime || 0,
+                paused: crawl.playState === 'paused',
+            });
         }
-        if (x === undefined || y === undefined) return;
-        snail.style.position = 'fixed';
-        snail.style.left = (x - halfSize) + 'px';
-        snail.style.top = (y - halfSize) + 'px';
-        snail.style.transform = 'rotate(' + rotation + 'deg)';
-        root.__svtSnailRaf = requestAnimationFrame(tick);
+        observer.disconnect();
+        cancelAnimationFrame(boostFrame);
+        crawl.cancel();
     };
-    root.__svtSnailRaf = requestAnimationFrame(tick);
 }
 
 function stopSettingsPegman(root) {
@@ -938,6 +1843,9 @@ function stopSettingsPegman(root) {
         cancelAnimationFrame(root.__svtPegmanRaf);
         root.__svtPegmanRaf = 0;
     }
+    root.querySelector('.svt-set-pegman')?.classList.remove('is-dropping');
+    document.querySelectorAll('.svt-set-pegman-fly').forEach((node) => node.remove());
+    root.__svtPegmanDragMove = null;
     root.__svtPegmanToken = (root.__svtPegmanToken || 0) + 1;
 }
 
@@ -946,177 +1854,195 @@ function settingsPegmanSkin(root) {
     return !id || id === 'auto' ? 'default' : id;
 }
 
+function animSpeed(key) {
+    const n = Number(CONFIG && CONFIG[key]);
+    return Number.isFinite(n) && n > 0 ? n : 1;
+}
+
 function settingsPegmanMetrics(action, skin, url) {
     if (action === 'rotating') {
+        const delay = Math.max(40, Math.round(150 / animSpeed('PEGMAN_ROTATE_SPEED')));
         if (/\/pegman_v2\//.test(url) || pegmanResolvedIsV2(skin, 'rotating')) {
-            return { frames: 16, fw: 49, fh: 52, delay: 150 };
+            return { frames: 16, fw: 49, fh: 52, delay };
         }
-        return { frames: 16, fw: 60, fh: 60, delay: 150 };
+        return { frames: 16, fw: 60, fh: 60, delay };
     }
-    const layout = PEGMAN_V3_LAYOUT[action] || PEGMAN_V3_LAYOUT.dangling;
-    const delay = action === 'dangling' ? 64 : 180;
-    return { frames: layout.frames, fw: layout.fw, fh: layout.fh, delay };
+    return PEGMAN_V3_LAYOUT[action];
+}
+
+function startSettingsPegmanSwing(root, render) {
+    // Maps stores horizontal lag in CSS pixels and velocity in px/ms.
+    // Pointer moves displace the pivot, not the mass; keep velocity on reversal.
+    const step = Math.max(4, Math.round(10 / animSpeed('PEGMAN_DANGLE_SPEED')));
+    const clamp = x => Math.max(-20, Math.min(20, x));
+    let lag = 0;
+    let velocity = 0;
+    let edge = 0;
+    let drive = 0;
+    let frame = 8;
+    render(frame);
+
+    const update = () => {
+        // Both v3 and converted v2 sheets use poses 0..16, never row 17.
+        const next = Math.round(8 + lag / 2.5);
+        if (next !== frame) {
+            frame = next;
+            render(frame);
+        }
+        const moving = edge || Math.abs(lag) > 1 || Math.abs(velocity) > 0.05;
+        if (moving && !root.__svtPegmanTimer) {
+            root.__svtPegmanTimer = setTimeout(tick, step);
+        } else if (!moving && root.__svtPegmanTimer) {
+            clearTimeout(root.__svtPegmanTimer);
+            root.__svtPegmanTimer = 0;
+        }
+    };
+    const tick = () => {
+        root.__svtPegmanTimer = 0;
+        if (!root.isConnected) return;
+        if (edge) {
+            // On the map the pointer can keep pulling while the viewport pans.
+            if (lag * edge > 18) drive = -edge;
+            else if (lag * edge < 13) drive = edge;
+            velocity = Math.max(-0.05, Math.min(0.05, velocity + drive * 0.01));
+        } else {
+            velocity -= (0.0045 * velocity + 0.009 ** 2 * lag) * step;
+        }
+        lag = clamp(lag + velocity * step);
+        update();
+    };
+    root.__svtPegmanDragMove = (dx, pull) => {
+        lag = clamp(lag - dx);
+        edge = pull;
+        update();
+    };
 }
 
 function startSettingsPegman(root) {
     const el = root && root.querySelector('.svt-set-pegman');
     if (!el) return;
-    stopSettingsPegman(root);
-    const boot = root.__svtPegmanToken;
     const skin = settingsPegmanSkin(root);
-    const box = 68;
+    const box = 52;
 
-    const home = { left: 50, bottom: 62, fall: 58 };
-    const paint = (action, url, frame, metrics, lift) => {
+    const home = { fall: 16 };
+    const setSheet = (action, url, metrics = settingsPegmanMetrics(action, skin, url)) => {
         const scale = Math.min(box / metrics.fw, box / metrics.fh);
         const w = Math.round(metrics.fw * scale);
         const h = Math.round(metrics.fh * scale);
-        let left = home.left;
-        let bottom = home.bottom;
-        if (action !== 'rotating' && metrics.fw === 75 && metrics.fh === 75) {
-            const dropFoot = h * (1 - 123 / 150);
-            const dropCx = w * (((45 + 83) / 2) / 150);
-            const rotH = box;
-            const rotFoot = rotH * (1 - 85 / 120);
-            const rotCx = rotH * (((43 + 76) / 2) / 120);
-            bottom = home.bottom + rotFoot - dropFoot;
-            left = home.left + rotCx - dropCx;
-        }
-        el.style.width = w + 'px';
-        el.style.height = h + 'px';
-        el.style.left = left + 'px';
-        el.style.bottom = bottom + 'px';
+        el.style.width = box + 'px';
+        el.style.height = box + 'px';
+        el.style.left = '';
+        el.style.bottom = '';
         el.style.backgroundImage = 'url("' + url + '")';
         el.style.backgroundRepeat = 'no-repeat';
         el.style.backgroundSize = w + 'px ' + (h * metrics.frames) + 'px';
-        el.style.backgroundPosition = '0 ' + (-frame * h) + 'px';
-        el.style.transform = lift ? 'translateY(' + (-lift) + 'px)' : 'none';
+        el.style.backgroundPositionX = Math.round((box - w) / 2) + 'px';
         el.dataset.action = action;
+        return (frame, lift = 0) => {
+            el.style.backgroundPosition = Math.round((box - w) / 2) + 'px ' + (-frame * h) + 'px';
+            el.style.transform = lift ? 'translateY(' + (-lift) + 'px)' : 'none';
+        };
     };
 
-    const beginSequence = (mode, horizontalDelta = 0, movementDistance = 0) => {
+    const playRotate = () => {
         stopSettingsPegman(root);
         const seq = root.__svtPegmanToken;
-        const playFrames = (action, loop, done, lift) => {
-            probePegmanAsset(skin, action, (url) => {
+        probePegmanAsset(skin, 'rotating', (url) => {
+            if (!root.isConnected || root.__svtPegmanToken !== seq) return;
+            const metrics = settingsPegmanMetrics('rotating', skin, url);
+            const paint = setSheet('rotating', url, metrics);
+            let frame = 0;
+            const tick = () => {
                 if (!root.isConnected || root.__svtPegmanToken !== seq) return;
-                const metrics = settingsPegmanMetrics(action, skin, url);
-                let frame = 0;
-                const tick = () => {
-                    if (!root.isConnected || root.__svtPegmanToken !== seq) return;
-                    paint(action, url, frame, metrics, lift || 0);
-                    frame += 1;
-                    if (frame < metrics.frames) {
-                        root.__svtPegmanTimer = setTimeout(tick, metrics.delay);
-                    } else if (loop) {
-                        frame = 0;
-                        root.__svtPegmanTimer = setTimeout(tick, metrics.delay);
-                    } else {
-                        root.__svtPegmanTimer = setTimeout(() => {
-                            if (!root.isConnected || root.__svtPegmanToken !== seq) return;
-                            if (action === 'dangling') {
-                                const middle = Math.floor((metrics.frames - 1) / 2);
-                                let reverseFrame = metrics.frames - 1;
-                                const reverse = () => {
-                                    if (!root.isConnected || root.__svtPegmanToken !== seq) return;
-                                    paint(action, url, reverseFrame, metrics, lift || 0);
-                                    if (reverseFrame > middle) {
-                                        reverseFrame -= 1;
-                                        root.__svtPegmanTimer = setTimeout(reverse, metrics.delay);
-                                    }
-                                };
-                                reverse();
-                                return;
-                            }
-                            if (done) done();
-                        }, metrics.delay);
-                    }
-                };
-                tick();
-            });
-        };
-        const playDrop = (done) => {
-            probePegmanAsset(skin, 'dropping', (url) => {
-                if (!root.isConnected || root.__svtPegmanToken !== seq) return;
-                const metrics = settingsPegmanMetrics('dropping', skin, url);
-                const duration = metrics.frames * metrics.delay;
-                const started = performance.now();
-                const tick = (now) => {
-                    if (!root.isConnected || root.__svtPegmanToken !== seq) return;
-                    const elapsed = Math.min(duration, now - started);
-                    const t = duration ? elapsed / duration : 1;
-                    const eased = t * t;
-                    const frame = Math.min(metrics.frames - 1, Math.floor(elapsed / metrics.delay));
-                    paint('dropping', url, frame, metrics, home.fall * (1 - eased));
-                    if (elapsed < duration) {
-                        root.__svtPegmanRaf = requestAnimationFrame(tick);
-                    } else {
-                        root.__svtPegmanRaf = 0;
-                        paint('dropping', url, metrics.frames - 1, metrics, 0);
-                        if (done) done();
-                    }
-                };
-                root.__svtPegmanRaf = requestAnimationFrame(tick);
-            });
-        };
-        const playDanglingRoundTrip = (deltaX, distance) => {
-            probePegmanAsset(skin, 'dangling', (url) => {
-                if (!root.isConnected || root.__svtPegmanToken !== seq) return;
-                const metrics = settingsPegmanMetrics('dangling', skin, url);
-                const middle = Math.floor((metrics.frames - 1) / 2);
-                const lastPlayable = metrics.frames - 2;
-                const frameDirection = deltaX < 0 ? 1 : deltaX > 0 ? -1 : 0;
-                if (!frameDirection) return;
-                const available = frameDirection > 0 ? lastPlayable - middle : middle;
-                const requestedFrames = Math.max(1, Math.min(available, Math.round(distance / 2)));
-                paint('dangling', url, middle, metrics, home.fall);
-
-                const playSegment = (direction, steps, done) => {
-                    const start = middle;
-                    const limit = direction > 0
-                        ? Math.min(lastPlayable, middle + steps)
-                        : Math.max(0, middle - steps);
-                    let frame = start;
-                    const outward = () => {
-                        if (!root.isConnected || root.__svtPegmanToken !== seq) return;
-                        paint('dangling', url, frame, metrics, home.fall);
-                        if ((direction > 0 && frame < limit) || (direction < 0 && frame > limit)) {
-                            frame += direction;
-                            root.__svtPegmanTimer = setTimeout(outward, metrics.delay);
-                        } else {
-                            root.__svtPegmanTimer = setTimeout(returnMiddle, metrics.delay);
-                        }
-                    };
-                    const returnMiddle = () => {
-                        if (!root.isConnected || root.__svtPegmanToken !== seq) return;
-                        paint('dangling', url, frame, metrics, home.fall);
-                        if (frame !== middle) {
-                            frame += frame > middle ? -1 : 1;
-                            root.__svtPegmanTimer = setTimeout(returnMiddle, metrics.delay);
-                        } else if (done) {
-                            done();
-                        }
-                    };
-                    outward();
-                };
-
-                playSegment(frameDirection, requestedFrames, () => {
-                    playSegment(-frameDirection, requestedFrames, null);
-                });
-            });
-        };
-        const playRotate = () => playFrames('rotating', true, null, 0);
-        if (mode === 'dangling') playDanglingRoundTrip(horizontalDelta, movementDistance);
-        else if (mode === 'dropping') playDrop(playRotate);
-        else playRotate();
+                paint(frame);
+                frame = (frame + 1) % metrics.frames;
+                root.__svtPegmanTimer = setTimeout(tick, metrics.delay);
+            };
+            tick();
+        });
     };
 
-    root.__svtPegmanDragStart = (deltaX, distance) => beginSequence('dangling', deltaX, distance);
-    root.__svtPegmanDragEnd = () => beginSequence('dropping');
-    probePegmanSkinAssets(skin, () => {
-        if (!root.isConnected || root.__svtPegmanToken !== boot) return;
-        beginSequence('rotating');
-    });
+    root.__svtPegmanDragStart = () => {
+        stopSettingsPegman(root);
+        const seq = root.__svtPegmanToken;
+        let currentFrame;
+        let paint;
+        // Accumulate movement even if a custom skin is still being converted.
+        startSettingsPegmanSwing(root, frame => {
+            currentFrame = frame;
+            if (paint) paint(frame, home.fall);
+        });
+        probePegmanAsset(skin, 'dangling', url => {
+            if (!root.isConnected || root.__svtPegmanToken !== seq) return;
+            paint = setSheet('dangling', url);
+            paint(currentFrame, home.fall);
+        });
+    };
+    root.__svtPegmanDragEnd = () => {
+        stopSettingsPegman(root);
+        const seq = root.__svtPegmanToken;
+        probePegmanAsset(skin, 'dropping', url => {
+            if (!root.isConnected || root.__svtPegmanToken !== seq) return;
+            const metrics = settingsPegmanMetrics('dropping', skin, url);
+            const scale = Math.min(box / metrics.fw, box / metrics.fh);
+            const w = Math.round(metrics.fw * scale);
+            const h = Math.round(metrics.fh * scale);
+            const start = el.getBoundingClientRect();
+            const flyer = document.createElement('div');
+            flyer.className = 'svt-set-pegman svt-set-pegman-fly';
+            flyer.dataset.action = 'dropping';
+            flyer.style.width = w + 'px';
+            flyer.style.height = h + 'px';
+            flyer.style.left = start.left + (start.width - w) / 2 + 'px';
+            flyer.style.top = start.top + 'px';
+            flyer.style.backgroundImage = 'url("' + url + '")';
+            flyer.style.backgroundRepeat = 'no-repeat';
+            flyer.style.backgroundSize = w + 'px ' + (h * metrics.frames) + 'px';
+            document.body.appendChild(flyer);
+            el.classList.add('is-dropping');
+            const paint = (frame) => {
+                flyer.style.backgroundPosition = '0 ' + (-frame * h) + 'px';
+            };
+            const speed = animSpeed('PEGMAN_DROP_SPEED');
+            const fallDist = Math.max(24, window.innerHeight - start.top);
+            const returnDist = start.top + h;
+            const fallMs = Math.max(220, (280 + fallDist * 1.15) / speed);
+            const returnMs = Math.max(220, (280 + returnDist * 1.15) / speed);
+            const frames = PEGMAN_V3_LAYOUT.dropping.frames;
+            const started = performance.now();
+            const tick = (now) => {
+                if (!root.isConnected || root.__svtPegmanToken !== seq) {
+                    flyer.remove();
+                    return;
+                }
+                const elapsed = now - started;
+                if (elapsed < fallMs) {
+                    const t = elapsed / fallMs;
+                    paint(Math.min(frames - 1, Math.floor(t * frames)));
+                    flyer.style.top = (start.top + fallDist * t * t) + 'px';
+                    root.__svtPegmanRaf = requestAnimationFrame(tick);
+                    return;
+                }
+                if (elapsed < fallMs + returnMs) {
+                    const t = (elapsed - fallMs) / returnMs;
+                    paint(Math.min(frames - 1, Math.floor(t * frames)));
+                    flyer.style.top = (-h + returnDist * t * t) + 'px';
+                    root.__svtPegmanRaf = requestAnimationFrame(tick);
+                    return;
+                }
+                flyer.remove();
+                el.classList.remove('is-dropping');
+                playRotate();
+            };
+            tick(started);
+        });
+    };
+
+    // Default URLs resolve synchronously without loading the sheet.
+    for (const action of ['dangling', 'dropping']) {
+        probePegmanAsset(skin, action, url => { new Image().src = url; });
+    }
+    playRotate();
 }
 
 function enableSettingsDrag(root) {
@@ -1124,59 +2050,414 @@ function enableSettingsDrag(root) {
     const head = root.querySelector('.svt-set-head');
     if (!shell || !head) return;
     let drag = null;
+    const place = (x, y) => {
+        const inset = parseFloat(getComputedStyle(root).paddingLeft);
+        const maxL = window.innerWidth - shell.offsetWidth - inset;
+        const maxT = window.innerHeight - shell.offsetHeight - inset;
+        shell.style.left = Math.max(inset, Math.min(maxL, x)) + 'px';
+        shell.style.top = Math.max(inset, Math.min(maxT, y)) + 'px';
+    };
+    const onResize = () => {
+        if (root.classList.contains('has-dragged')) place(shell.offsetLeft, shell.offsetTop);
+    };
     const startDrag = (e) => {
-        if (e.button !== 0 || e.target.closest('button, input, select, a')) return;
+        if (drag || e.button !== 0 || e.target.closest('button, input, select, a')) return;
         const rect = shell.getBoundingClientRect();
-        drag = { dx: e.clientX - rect.left, dy: e.clientY - rect.top };
-        drag.lastX = e.clientX;
-        drag.lastY = e.clientY;
-        drag.lastDanglingAt = 0;
+        drag = {
+            id: e.pointerId, startX: e.clientX, lastX: e.clientX,
+            dx: e.clientX - rect.left, dy: e.clientY - rect.top,
+        };
+        if (e.isTrusted) head.setPointerCapture(e.pointerId);
         shell.style.position = 'fixed';
         shell.style.left = rect.left + 'px';
         shell.style.top = rect.top + 'px';
         shell.style.margin = '0';
         shell.style.transform = 'none';
-        root.classList.add('is-dragging');
-        if (typeof root.__svtPegmanDragStart === 'function') root.__svtPegmanDragStart();
+        root.classList.add('is-dragging', 'has-dragged');
+        root.__svtPegmanDragStart?.();
         e.preventDefault();
     };
     const moveDrag = (e) => {
-        if (!drag) return;
+        if (!drag || e.pointerId !== drag.id) return;
         const dx = e.clientX - drag.lastX;
-        const dy = e.clientY - drag.lastY;
-        const moved = Math.hypot(dx, dy);
-        if (moved >= 2) {
-            drag.lastX = e.clientX;
-            drag.lastY = e.clientY;
-            const now = performance.now();
-            if (now - drag.lastDanglingAt >= 30) {
-                drag.lastDanglingAt = now;
-                if (typeof root.__svtPegmanDragStart === 'function') root.__svtPegmanDragStart(dx, moved);
-            }
-        }
-        const maxL = Math.max(8, window.innerWidth - shell.offsetWidth - 8);
-        const maxT = Math.max(8, window.innerHeight - shell.offsetHeight - 8);
-        const left = Math.min(maxL, Math.max(8, e.clientX - drag.dx));
-        const top = Math.min(maxT, Math.max(8, e.clientY - drag.dy));
-        shell.style.left = left + 'px';
-        shell.style.top = top + 'px';
+        drag.lastX = e.clientX;
+        const nearEdge = e.clientX < 50 ? 1 : e.clientX > window.innerWidth - 50 ? -1 : 0;
+        const pull = Math.abs(e.clientX - drag.startX) > 50 ? nearEdge : 0;
+        root.__svtPegmanDragMove?.(dx, pull);
+        place(e.clientX - drag.dx, e.clientY - drag.dy);
     };
-    const endDrag = () => {
-        if (!drag) return;
+    const endDrag = (e) => {
+        if (!drag || (e.type !== 'blur' && e.pointerId !== drag.id)) return;
         drag = null;
         root.classList.remove('is-dragging');
-        if (typeof root.__svtPegmanDragEnd === 'function') root.__svtPegmanDragEnd();
+        root.__svtPegmanDragEnd?.();
     };
     head.addEventListener('pointerdown', startDrag);
+    head.addEventListener('lostpointercapture', endDrag);
     window.addEventListener('pointermove', moveDrag);
     window.addEventListener('pointerup', endDrag);
     window.addEventListener('pointercancel', endDrag);
+    window.addEventListener('blur', endDrag);
+    window.addEventListener('resize', onResize);
     root.__svtDragCleanup = () => {
+        head.removeEventListener('pointerdown', startDrag);
+        head.removeEventListener('lostpointercapture', endDrag);
         window.removeEventListener('pointermove', moveDrag);
         window.removeEventListener('pointerup', endDrag);
         window.removeEventListener('pointercancel', endDrag);
+        window.removeEventListener('blur', endDrag);
+        window.removeEventListener('resize', onResize);
         root.__svtDragCleanup = null;
     };
+}
+
+const historyDownloadJob = {
+    running: false,
+    done: 0,
+    total: 0,
+    cancel: false,
+};
+
+function historyPaneHtml() {
+    return `
+        <section class="svt-set-pane" data-pane="history">
+            <h3>${settingsIcon('history')}<span>History</span></h3>
+            <div class="svt-hist-tabs">
+                <button type="button" class="is-active" data-hist-tab="seen">Seen</button>
+                <button type="button" data-hist-tab="bookmark">Bookmark</button>
+            </div>
+            <label class="svt-hist-search">${historyIcon('search')}<input id="svt-hist-query" type="search" placeholder="Filter by address"></label>
+            <div class="svt-hist-toolbar">
+                <span class="svt-hist-count" id="svt-hist-count">0 selected</span>
+                <button type="button" data-hist-act="all">Select all</button>
+                <button type="button" data-hist-act="invert">Invert</button>
+                <select id="svt-hist-period">
+                    <option value="">Select period</option>
+                    <option value="today">Today</option>
+                    <option value="yesterday">Yesterday</option>
+                    <option value="week">Last 7 days</option>
+                    <option value="month">Last 30 days</option>
+                </select>
+                <button type="button" data-hist-act="download">Download</button>
+                <button type="button" data-hist-act="upload">Upload</button>
+                <button type="button" data-hist-act="copy">Copy</button>
+                <button type="button" data-hist-act="bookmark">Bookmark</button>
+                <button type="button" data-hist-act="delete">Delete</button>
+            </div>
+            <div class="svt-hist-list" id="svt-hist-list"></div>
+        </section>`;
+}
+
+function historySelectedIds(root) {
+    return Array.from(root.querySelectorAll('.svt-hist-row.is-selected')).map((row) => row.dataset.id);
+}
+
+function historyVisibleRows(root) {
+    return Array.from(root.querySelectorAll('.svt-hist-row'));
+}
+
+function setHistoryStatus(text) {
+    const status = document.querySelector('#svt-settings .svt-set-status span');
+    if (status) status.textContent = text;
+}
+
+function renderHistoryProgress(done, total, title) {
+    const ratio = total ? Math.round(done / total * 100) : 0;
+    const label = title + ' ' + done + ' / ' + total;
+    const settings = document.getElementById('svt-settings');
+    if (settings) {
+        setHistoryStatus(label);
+        settings.classList.add('is-busy');
+    }
+    let toast = document.getElementById('svt-hist-progress');
+    if (!settings || settings.classList.contains('is-leaving')) {
+        if (!toast) {
+            toast = document.createElement('div');
+            toast.id = 'svt-hist-progress';
+            toast.innerHTML = '<span></span><div class="svt-hist-progress-bar"><i></i></div><button type="button" aria-label="Close">×</button>';
+            toast.querySelector('button').addEventListener('click', () => toast.remove());
+            document.body.appendChild(toast);
+        }
+        toast.querySelector('span').textContent = done + ' / ' + total;
+        toast.querySelector('i').style.width = ratio + '%';
+        toast.hidden = false;
+    } else if (toast) {
+        toast.remove();
+    }
+}
+
+function finishHistoryProgress(text) {
+    const settings = document.getElementById('svt-settings');
+    settings?.classList.remove('is-busy');
+    if (settings) setHistoryStatus(text);
+    const toast = document.getElementById('svt-hist-progress');
+    if (toast) {
+        toast.querySelector('span').textContent = text;
+        toast.querySelector('i').style.width = '100%';
+        setTimeout(() => toast.remove(), 2200);
+    } else if (!settings) {
+        showToast(text);
+    }
+}
+
+function renderHistoryList(root) {
+    const list = root.querySelector('#svt-hist-list');
+    if (!list) return;
+    const kind = root.dataset.histView || 'seen';
+    const query = root.querySelector('#svt-hist-query')?.value || '';
+    const rows = listHistory(kind, query);
+    if (!rows.length) {
+        list.innerHTML = '<p class="svt-hist-empty">No locations yet.</p>';
+        syncHistorySelection(root);
+        return;
+    }
+    const groups = [];
+    let current = null;
+    for (const rec of rows) {
+        const stamp = kind === 'bookmark' ? rec.bookAt : rec.seenAt;
+        const label = historyGroupLabel(stamp);
+        if (!current || current.label !== label) {
+            current = { label, rows: [] };
+            groups.push(current);
+        }
+        current.rows.push(rec);
+    }
+    list.innerHTML = groups.map((group) => `
+        <section class="svt-hist-group">
+            <header>
+                <button type="button" data-hist-group="${group.label}">${group.label}</button>
+                <span>${group.rows.length}</span>
+            </header>
+            ${group.rows.map((rec) => historyRowHtml(rec, kind)).join('')}
+        </section>`).join('');
+    list.querySelectorAll('.svt-hist-thumb').forEach((img) => {
+        img.addEventListener('error', () => {
+            const fallback = img.dataset.fallback;
+            if (fallback && img.src !== fallback) img.src = fallback;
+            else img.remove();
+        });
+    });
+    syncHistorySelection(root);
+}
+
+function syncHistorySelection(root) {
+    const count = root.querySelector('#svt-hist-count');
+    if (count) count.textContent = historySelectedIds(root).length + ' selected';
+}
+
+function historyRowHtml(rec, kind) {
+    const address = historyAddress(rec);
+    const time = formatHistoryTime(kind === 'bookmark' ? rec.bookAt : rec.seenAt);
+    const starOn = rec.bookAt ? ' is-on' : '';
+    const actions = kind === 'bookmark'
+        ? `<button type="button" data-hist-row="enter" title="Enter">${historyIcon('enter')}</button>
+           <button type="button" data-hist-row="copy" title="Copy short link">${historyIcon('copy')}</button>
+           <button type="button" data-hist-row="upload" title="Upload to Map Making">${historyIcon('upload')}</button>
+           <button type="button" data-hist-row="download" title="Download panorama">${historyIcon('download')}</button>
+           <button type="button" data-hist-row="delete" title="Delete">${historyIcon('trash')}</button>`
+        : `<button type="button" data-hist-row="enter" title="Enter">${historyIcon('enter')}</button>
+           <button type="button" data-hist-row="copy" title="Copy short link">${historyIcon('copy')}</button>
+           <button type="button" data-hist-row="bookmark" class="svt-hist-star${starOn}" title="Bookmark">${historyIcon('star')}</button>
+           <button type="button" data-hist-row="delete" title="Delete">${historyIcon('trash')}</button>`;
+    return `<article class="svt-hist-row" data-id="${rec.id}">
+        <img class="svt-hist-thumb" alt="" src="${historyThumbUrl(rec)}" data-fallback="${historyThumbUrl(rec, true)}">
+        <div class="svt-hist-meta">
+            <strong title="${address.replace(/"/g, '&quot;')}">${address}</strong>
+            <span>${time}</span>
+        </div>
+        <div class="svt-hist-actions">${actions}</div>
+    </article>`;
+}
+
+async function copyHistoryShortLink(rec) {
+    const link = await getShortUrl(rec);
+    if (!link) return;
+    GM_setClipboard(link, 'text');
+    showToast('Copy Succeeded ✔️');
+}
+
+async function downloadHistoryRecords(records) {
+    if (!records.length) return;
+    const zoom = await showSvtDownloadPanel();
+    if (!zoom) return;
+    historyDownloadJob.running = true;
+    historyDownloadJob.cancel = false;
+    historyDownloadJob.done = 0;
+    historyDownloadJob.total = records.length;
+    renderHistoryProgress(0, records.length, 'Downloading');
+    for (const rec of records) {
+        if (historyDownloadJob.cancel) break;
+        const gpsTag = formatLatLng(rec.lat, rec.lng);
+        const timeTag = rec.year ? rec.year + '-' + rec.month : rec.id.slice(0, 8);
+        try {
+            await downloadPanoramaImage(rec.id, gpsTag + '(' + timeTag + ').jpg', rec.w, rec.h, {
+                zoom: parseInt(zoom, 10),
+                panoType: rec.type || 2,
+                saveAs: records.length === 1,
+                quiet: true,
+            });
+        } catch (e) {}
+        historyDownloadJob.done += 1;
+        renderHistoryProgress(historyDownloadJob.done, historyDownloadJob.total, 'Downloading');
+    }
+    historyDownloadJob.running = false;
+    finishHistoryProgress(historyDownloadJob.cancel ? 'Download cancelled' : 'Download completed');
+}
+
+function showHistoryUploadPanel(records) {
+    return new Promise(async (resolve) => {
+        if (CONFIG.MAP_MAKING_API_KEY === 'PASTE_YOUR_KEY_HERE') {
+            showToast('API key required');
+            resolve(false);
+            return;
+        }
+        if (!MAP_LIST) {
+            try { MAP_LIST = await getMaps(); } catch (e) { MAP_LIST = null; }
+        }
+        if (!MAP_LIST) {
+            showToast('Could not load maps');
+            resolve(false);
+            return;
+        }
+        document.getElementById('svt-hist-upload')?.remove();
+        const panel = document.createElement('div');
+        panel.id = 'svt-hist-upload';
+        const maps = MAP_LIST.filter((m) => !m.archivedAt);
+        const tags = previousTags.slice();
+        panel.innerHTML = `
+            <div class="svt-hist-upload-backdrop" data-hist-upload-close></div>
+            <div class="svt-hist-upload-shell" role="dialog" aria-modal="true">
+                <header><strong>Upload to Map Making</strong><button type="button" data-hist-upload-close>×</button></header>
+                <label>Map<select id="svt-hist-map">${maps.map((m) => `<option value="${m.id}" ${String(m.id) === String(previousMapId) ? 'selected' : ''}>${m.name}</option>`).join('')}</select></label>
+                <div class="svt-hist-tags">${tags.length ? tags.map((tag) => `<button type="button" class="is-on" data-tag="${tag}">${tag}</button>`).join('') : '<span>No previous tags</span>'}</div>
+                <footer>
+                    <button type="button" class="ghost" data-hist-upload-close>Cancel</button>
+                    <button type="button" class="primary" data-hist-upload-go>Upload ${records.length}</button>
+                </footer>
+            </div>`;
+        document.body.appendChild(panel);
+        panel.querySelectorAll('[data-tag]').forEach((btn) => {
+            btn.addEventListener('click', () => btn.classList.toggle('is-on'));
+        });
+        const finish = (ok) => {
+            panel.remove();
+            resolve(ok);
+        };
+        panel.querySelectorAll('[data-hist-upload-close]').forEach((node) => node.addEventListener('click', () => finish(false)));
+        panel.querySelector('[data-hist-upload-go]').addEventListener('click', async () => {
+            const mapId = parseInt(panel.querySelector('#svt-hist-map').value, 10);
+            const chosen = Array.from(panel.querySelectorAll('[data-tag].is-on')).map((btn) => btn.dataset.tag);
+            previousMapId = mapId;
+            GM_setValue('previousMapId', JSON.stringify(previousMapId));
+            try {
+                await importLocations(mapId, records.map((rec) => ({
+                    id: -1,
+                    location: { lat: rec.lat, lng: rec.lng },
+                    panoId: rec.id,
+                    heading: rec.heading ?? 0,
+                    pitch: rec.pitch ?? 0,
+                    zoom: rec.zoom ?? 0,
+                    tags: chosen,
+                    flags: rec.id ? 1 : 0,
+                })));
+                showToast('Import Succeeded ✔️');
+                finish(true);
+            } catch (e) {
+                finish(false);
+            }
+        });
+    });
+}
+
+function bindHistoryPane(root) {
+    root.dataset.histView = 'seen';
+    renderHistoryList(root);
+    root.querySelector('#svt-hist-query')?.addEventListener('input', () => renderHistoryList(root));
+    root.querySelector('#svt-hist-period')?.addEventListener('change', (e) => {
+        const period = e.target.value;
+        if (!period) return;
+        const [from, to] = historyPeriodRange(period);
+        const kind = root.dataset.histView || 'seen';
+        historyVisibleRows(root).forEach((row) => {
+            const rec = getHistoryRecord(row.dataset.id);
+            const stamp = kind === 'bookmark' ? rec?.bookAt : rec?.seenAt;
+            row.classList.toggle('is-selected', stamp >= from && stamp < to);
+        });
+        syncHistorySelection(root);
+        e.target.value = '';
+    });
+    root.addEventListener('click', async (e) => {
+        const tab = e.target.closest('button[data-hist-tab]');
+        if (tab) {
+            root.dataset.histView = tab.dataset.histTab;
+            root.querySelectorAll('button[data-hist-tab]').forEach((btn) => btn.classList.toggle('is-active', btn === tab));
+            renderHistoryList(root);
+            return;
+        }
+        const group = e.target.closest('button[data-hist-group]');
+        if (group) {
+            const rows = Array.from(group.closest('.svt-hist-group')?.querySelectorAll('.svt-hist-row') || []);
+            const on = rows.some((row) => !row.classList.contains('is-selected'));
+            rows.forEach((row) => row.classList.toggle('is-selected', on));
+            syncHistorySelection(root);
+            return;
+        }
+        const rowAct = e.target.closest('[data-hist-row]')?.dataset.histRow;
+        const row = e.target.closest('.svt-hist-row');
+        if (row && rowAct) {
+            const rec = getHistoryRecord(row.dataset.id);
+            if (!rec) return;
+            if (rowAct === 'enter') window.location.href = historyMapsUrl(rec);
+            else if (rowAct === 'copy') copyHistoryShortLink(rec);
+            else if (rowAct === 'bookmark') {
+                setHistoryBookmark([rec.id], !rec.bookAt);
+                renderHistoryList(root);
+            } else if (rowAct === 'delete') {
+                deleteHistoryRecords([rec.id], root.dataset.histView);
+                renderHistoryList(root);
+            } else if (rowAct === 'download') downloadHistoryRecords([rec]);
+            else if (rowAct === 'upload') showHistoryUploadPanel([rec]);
+            return;
+        }
+        if (row) {
+            row.classList.toggle('is-selected');
+            syncHistorySelection(root);
+            return;
+        }
+        const act = e.target.closest('[data-hist-act]')?.dataset.histAct;
+        if (!act) return;
+        const visible = historyVisibleRows(root);
+        if (act === 'all') {
+            visible.forEach((item) => item.classList.add('is-selected'));
+            syncHistorySelection(root);
+            return;
+        }
+        if (act === 'invert') {
+            visible.forEach((item) => {
+                const on = !item.classList.contains('is-selected');
+                item.classList.toggle('is-selected', on);
+            });
+            syncHistorySelection(root);
+            return;
+        }
+        const ids = historySelectedIds(root);
+        const records = ids.map(getHistoryRecord).filter(Boolean);
+        if (!records.length) {
+            showToast('Select locations first');
+            return;
+        }
+        if (act === 'copy') {
+            GM_setClipboard(JSON.stringify(records.map(historyExportItem)), 'text');
+            showToast('Copy Succeeded ✔️');
+        } else if (act === 'delete') {
+            deleteHistoryRecords(ids, root.dataset.histView);
+            renderHistoryList(root);
+        } else if (act === 'bookmark') {
+            setHistoryBookmark(ids, true);
+            renderHistoryList(root);
+        } else if (act === 'download') downloadHistoryRecords(records);
+        else if (act === 'upload') showHistoryUploadPanel(records);
+    });
 }
 
 const STREETVIEW_PAGE_HOST = '.UL7Qtf';
@@ -1229,6 +2510,12 @@ async function mmaFetch(url, options = {}) {
         throw Object.assign(new Error(message), { response });
     }
     return response;
+}
+
+function prefetchMmaMaps() {
+    const key = CONFIG && CONFIG.MAP_MAKING_API_KEY;
+    if (!key || key === 'PASTE_YOUR_KEY_HERE' || MAP_LIST) return;
+    getMaps().then((maps) => { MAP_LIST = maps; }).catch(() => {});
 }
 
 async function getMaps() {
@@ -1830,17 +3117,21 @@ c,
     return Math.round((start + end) / 2);
 }
 
-async function downloadPanoramaImage(panoId, fileName,w,h) {
+async function downloadPanoramaImage(panoId, fileName,w,h, options) {
+    const zoom = options && options.zoom ? options.zoom : zoomLevel;
+    const type = options && options.panoType ? options.panoType : panoType;
+    const saveAs = !options || options.saveAs !== false;
+    const quiet = !!(options && options.quiet);
     return new Promise(async (resolve, reject) => {
         try {
-            const imageUrl= `https://streetviewpixels-pa.googleapis.com/v1/tile?cb_client=apiv3&panoid=${panoId}&output=tile&zoom=${zoomLevel}&nbt=0&fover=2`;
+            const imageUrl= `https://streetviewpixels-pa.googleapis.com/v1/tile?cb_client=apiv3&panoid=${panoId}&output=tile&zoom=${zoom}&nbt=0&fover=2`;
             const tileWidth = 512;
             const tileHeight = 512;
             const zoomTiles=[2,4,8,16,32]
             let tilesPerRow,tilesPerColumn
-            if(panoType==2){
-                tilesPerRow = Math.min(Math.ceil(w / tileWidth),zoomTiles[zoomLevel-1]);
-                tilesPerColumn = Math.min(Math.ceil(h / tileHeight),zoomTiles[zoomLevel-1]/2);}
+            if(type==2){
+                tilesPerRow = Math.min(Math.ceil(w / tileWidth),zoomTiles[zoom-1]);
+                tilesPerColumn = Math.min(Math.ceil(h / tileHeight),zoomTiles[zoom-1]/2);}
             else{
                 tilesPerRow=Math.ceil(w / tileWidth)
                 tilesPerColumn = Math.ceil(h/ tileHeight);
@@ -1857,15 +3148,15 @@ async function downloadPanoramaImage(panoId, fileName,w,h) {
                     2: [1664, 832],
                     1: [832, 416]
                 };
-                if (sizeMap[zoomLevel]) {
-                    [canvas.width, canvas.height] = sizeMap[zoomLevel];
+                if (sizeMap[zoom]) {
+                    [canvas.width, canvas.height] = sizeMap[zoom];
                 }
             }
             const loadTile = (x, y) => {
                 return new Promise(async (resolveTile) => {
                     let tile;
                     let tileUrl = `${imageUrl}&x=${x}&y=${y}`;
-                    if(panoType == 10) tileUrl=`https://lh3.ggpht.com/jsapi2/a/b/c/x${x}-y${y}-z${zoomLevel}/${panoId}`
+                    if(type == 10) tileUrl=`https://lh3.ggpht.com/jsapi2/a/b/c/x${x}-y${y}-z${zoom}/${panoId}`
                     try {
                         tile = await loadImage(tileUrl);
                         ctx.drawImage(tile, x * tileWidth, y * tileHeight, tileWidth, tileHeight);
@@ -1891,14 +3182,21 @@ async function downloadPanoramaImage(panoId, fileName,w,h) {
                 GM_download({
                     url,
                     name: fileName,
-                    saveAs: true,
-                    onload: () => URL.revokeObjectURL(url)
+                    saveAs,
+                    onload: () => {
+                        URL.revokeObjectURL(url);
+                        resolve();
+                    },
+                    onerror: () => {
+                        URL.revokeObjectURL(url);
+                        reject(new Error('download failed'));
+                    }
                 });
             }, 'image/jpeg');
 
-            showToast('Download Completed ✔️');
+            if (!quiet) showToast('Download Completed ✔️');
         } catch (error) {
-            showToast('Error Downloading ❌');
+            if (!quiet) showToast('Error Downloading ❌');
             reject(error);
         }
     });
@@ -2319,9 +3617,18 @@ function drawSegmentedLine(ctx, x1, y1, x2, y2, alpha) {
     ctx.globalAlpha = 1.0;
 }
 
-async function getShortUrl() {
+async function getShortUrl(record) {
     const url = 'https://www.google.com/maps/rpc/shorturl';
-    const result=extractParams(window.location.href)
+    const live = extractParams(window.location.href);
+    const result = record ? {
+        lat: record.lat,
+        lng: record.lng,
+        panoId: record.id || record.panoId,
+        a: 3,
+        y: 180 / Math.pow(2, record.zoom || 0),
+        h: record.heading || 0,
+        t: (record.pitch || 0) + 90,
+    } : live;
     if(!result||!result.panoId){
         showToast('Error Generating ❌');
         return
@@ -8169,6 +9476,7 @@ function onPageLoad() {
     if (pageLoaded) return;
     pageLoaded = true;
     bindCompareLifecycle();
+    prefetchMmaMaps();
 
     waitForElement(SCENE_FOOTER, (sceneFooter) => {
         document.addEventListener("keydown", onKeyDown, true);
@@ -8231,6 +9539,11 @@ if (!pageLoaded) {
                     currentPano = result.panoId;
                     await getLOCATION(result);
                     if(LOCATION && LOCATION)updateAltitudeNGeneration();
+                    if (LOCATION) recordStreetViewVisit(LOCATION, {
+                        heading: result.h,
+                        pitch: result.t ? parseInt(result.t, 10) - 90 : 0,
+                        zoom: result.y ? Math.log2(180 / result.y) : 0,
+                    });
                     if (compareOn) markTimelinePicks();
                 }
                 else {
@@ -8238,6 +9551,11 @@ if (!pageLoaded) {
                         if(result.h)LOCATION.heading=result.h;
                         if(result.t)LOCATION.pitch=parseInt(result.t)-90;
                         if(result.y)LOCATION.zoom = Math.log2(180 / result.y);
+                        touchStreetViewVisit(LOCATION, {
+                            heading: LOCATION.heading,
+                            pitch: LOCATION.pitch,
+                            zoom: LOCATION.zoom,
+                        });
                     }
                 }
             } else if (!streetViewOpen() && (compareSession || compareOn) && !compareExiting) {
@@ -8319,6 +9637,11 @@ let onKeyDown = async (e) => {
     if (matchKeybind(e, binds.updateReport)) {
         e.stopImmediatePropagation();
         await generateUpdateReportText()
+    }
+
+    if (matchKeybind(e, binds.copyMeta)) {
+        e.stopImmediatePropagation();
+        await copyStreetViewMetadata();
     }
 
 }
@@ -9379,13 +10702,15 @@ button.aLPB6c.svt-pick-right .e7mild::after { content: "R"; background: #e37400;
   --svt-gold: #fbbc04;
   --svt-ink: #e7f7fb;
   --svt-muted: #8eacb8;
+  --svt-snail-size: 28px;
+  --svt-track-space: calc(var(--svt-snail-size) + 4px);
   color-scheme: dark;
   position: fixed;
   inset: 0;
   z-index: 100050;
   display: grid;
   place-items: center;
-  padding: 24px;
+  padding: var(--svt-track-space);
   font-family: "Google Sans", "Product Sans", Roboto, Arial, sans-serif;
   color: var(--svt-ink);
   opacity: 0;
@@ -9414,16 +10739,10 @@ rgba(3, 8, 14, 0.72);
 }
 #svt-settings .svt-set-shell {
   position: relative;
-  width: min(760px, calc(100vw - 32px));
-  max-height: min(720px, calc(100vh - 36px));
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
+  container-type: inline-size;
+  width: min(920px, calc(100vw - 2 * var(--svt-track-space)));
+  max-height: min(760px, calc(100vh - 2 * var(--svt-track-space)));
   border-radius: 22px;
-  background:
-linear-gradient(180deg, rgba(14, 36, 48, 0.92), rgba(6, 16, 24, 0.94)),
-#07141c;
-  border: 1px solid rgba(122, 244, 255, 0.28);
   box-shadow:
 0 0 0 1px rgba(18, 158, 175, 0.18),
 0 24px 80px rgba(0, 0, 0, 0.55),
@@ -9432,7 +10751,46 @@ inset 0 1px 0 rgba(255, 255, 255, 0.08);
   transform-origin: 50% 60%;
   outline: none;
 }
-#svt-settings.is-open .svt-set-shell {
+#svt-settings .svt-set-surface {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  max-height: inherit;
+  overflow: hidden;
+  border-radius: inherit;
+  background: linear-gradient(180deg, rgba(14, 36, 48, 0.92), rgba(6, 16, 24, 0.94)), #07141c;
+  border: 1px solid rgba(122, 244, 255, 0.28);
+}
+#svt-settings .svt-set-snail {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: var(--svt-snail-size);
+  height: var(--svt-snail-size);
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  cursor: pointer;
+  touch-action: manipulation;
+  user-select: none;
+  offset-anchor: center;
+  offset-rotate: reverse;
+}
+#svt-settings .svt-set-snail::before { content: ""; position: absolute; inset: -4px; }
+#svt-settings .svt-set-snail img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  pointer-events: none;
+  transition: filter 140ms ease, transform 100ms ease;
+}
+#svt-settings .svt-set-snail:hover img { filter: drop-shadow(0 0 4px var(--svt-cyan)); }
+#svt-settings .svt-set-snail:focus-visible { outline: 2px solid var(--svt-cyan); outline-offset: 1px; }
+#svt-settings .svt-set-snail:active img { transform: scale(0.9); }
+#svt-settings .svt-set-snail.is-paused img { filter: saturate(0.45); }
+#svt-settings.is-open:where(:not(.has-dragged)) .svt-set-shell {
   animation: svt-set-rise 0.62s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 #svt-settings.is-leaving .svt-set-shell {
@@ -9504,18 +10862,27 @@ linear-gradient(90deg, rgba(122, 244, 255, 0.09) 1px, transparent 1px);
 #svt-settings .svt-set-orbit i:nth-child(2) { inset: 18px; animation: svt-set-spin 9s linear infinite reverse; border-right-color: var(--svt-gold); }
 #svt-settings .svt-set-orbit i:nth-child(3) { inset: 36px; animation: svt-set-spin 6s linear infinite; border-bottom-color: var(--svt-teal); }
 #svt-settings .svt-set-pegman {
-  position: absolute;
-  left: 50px;
-  bottom: 62px;
-  width: 68px;
-  height: 68px;
-  z-index: 2;
+  position: relative;
+  width: 52px;
+  height: 52px;
+  flex: 0 0 52px;
+  z-index: 4;
   pointer-events: none;
   opacity: 0.96;
   background-repeat: no-repeat;
   background-position: 0 0;
   filter: drop-shadow(0 0 8px rgba(251, 188, 4, 0.35));
   will-change: transform;
+  overflow: visible;
+}
+#svt-settings .svt-set-pegman.is-dropping { visibility: hidden; }
+.svt-set-pegman-fly {
+  position: fixed;
+  z-index: 100070;
+  pointer-events: none;
+  opacity: 0.96;
+  background-repeat: no-repeat;
+  filter: drop-shadow(0 0 8px rgba(251, 188, 4, 0.35));
 }
 #svt-settings .svt-set-pegman::after {
   content: "";
@@ -9550,56 +10917,43 @@ linear-gradient(90deg, rgba(122, 244, 255, 0.09) 1px, transparent 1px);
   user-select: none;
 }
 #svt-settings.is-dragging .svt-set-head { cursor: grabbing; }
-#svt-settings.is-dragging .svt-set-shell {
-  animation: none;
-}
-#svt-settings .svt-set-compass {
-  position: relative;
-  width: 46px;
-  height: 46px;
-  border-radius: 50%;
-  background:
-radial-gradient(circle, rgba(18, 181, 203, 0.22), transparent 62%),
-rgba(7, 20, 28, 0.8);
-  border: 1px solid rgba(122, 244, 255, 0.35);
-  box-shadow: 0 0 16px rgba(18, 181, 203, 0.25), inset 0 0 12px rgba(18, 181, 203, 0.18);
-}
-#svt-settings .svt-set-compass span,
-#svt-settings .svt-set-compass em,
-#svt-settings .svt-set-compass b {
+#svt-settings .svt-set-resize {
   position: absolute;
-  inset: 7px;
-  border-radius: 50%;
-  border: 1px solid transparent;
+  z-index: 6;
+  background: transparent;
 }
-#svt-settings .svt-set-compass span:first-child {
-  border-top-color: var(--svt-cyan);
-  animation: svt-set-spin 8s linear infinite;
+#svt-settings .svt-set-resize[data-resize="e"] { top: 18px; right: -3px; width: 10px; bottom: 18px; cursor: ew-resize; }
+#svt-settings .svt-set-resize[data-resize="s"] { left: 18px; right: 18px; bottom: -3px; height: 10px; cursor: ns-resize; }
+#svt-settings .svt-set-resize[data-resize="se"] { right: -2px; bottom: -2px; width: 16px; height: 16px; cursor: nwse-resize; }
+#svt-settings.has-resized .svt-set-surface { height: 100%; }
+#svt-settings.has-resized .svt-set-main { height: auto; flex: 1; }
+#svt-settings .svt-set-find {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 8px;
+  padding: 0 8px;
+  border: 1px solid rgba(122, 244, 255, 0.18);
+  border-radius: 10px;
+  background: #091923;
 }
-#svt-settings .svt-set-compass span:nth-child(2) {
-  inset: 13px;
-  border-bottom-color: var(--svt-gold);
-  animation: svt-set-spin 5.5s linear infinite reverse;
+#svt-settings .svt-set-find svg { width: 14px; height: 14px; color: #8eacb8; }
+#svt-settings .svt-set-find input { width: 100%; height: 30px; border: 0; background: transparent; color: #eafcff; font: inherit; outline: none; }
+#svt-settings .svt-set-pane .is-miss { display: none; }
+#svt-settings .svt-set-field-reset {
+  width: 28px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+  border: 1px solid rgba(122, 244, 255, 0.18);
+  border-radius: 8px;
+  background: #091923;
+  color: #dffaff;
+  cursor: pointer;
 }
-#svt-settings .svt-set-compass em {
-  inset: 19px;
-  background: var(--svt-cyan);
-  box-shadow: 0 0 10px var(--svt-cyan);
-  animation: svt-set-pulse 1.8s ease-in-out infinite;
-}
-#svt-settings .svt-set-compass b {
-  inset: auto;
-  left: 50%;
-  top: 4px;
-  width: 0;
-  height: 0;
-  border-radius: 0;
-  border-left: 4px solid transparent;
-  border-right: 4px solid transparent;
-  border-bottom: 8px solid #fff;
-  transform: translateX(-50%);
-  filter: drop-shadow(0 0 4px #fff);
-}
+#svt-settings .svt-set-field-reset[hidden] { display: none; }
+#svt-settings .svt-set-field-reset svg { width: 14px; height: 14px; }
+#svt-settings .svt-set-pane label { grid-template-columns: 1fr minmax(140px, 42%) auto; }
 #svt-settings .svt-set-titles p {
   margin: 0;
   font-size: 11px;
@@ -9667,7 +11021,7 @@ rgba(7, 20, 28, 0.8);
   display: flex;
   flex-direction: column;
   gap: 2px;
-  padding: 12px 10px 92px;
+  padding: 12px 10px;
   border-right: 1px solid rgba(122, 244, 255, 0.1);
   background: linear-gradient(180deg, rgba(18, 181, 203, 0.06), transparent);
 }
@@ -9701,7 +11055,7 @@ rgba(7, 20, 28, 0.8);
 }
 #svt-settings .svt-set-main {
   position: relative;
-  min-height: 480px;
+  min-height: 0;
   padding: 18px 22px 8px;
   overflow: auto;
 }
@@ -10053,9 +11407,28 @@ rgba(7, 20, 28, 0.8);
   0%, 60% { transform: translateX(-120%); }
   100% { transform: translateX(120%); }
 }
+@container (max-width: 640px) {
+  #svt-settings .svt-hist-row { grid-template-columns: minmax(0,1fr); }
+  #svt-settings .svt-hist-actions { justify-content: flex-end; flex-wrap: wrap; }
+  #svt-settings .svt-set-pane label { grid-template-columns: 1fr auto; }
+  #svt-settings .svt-hist-tabs { gap:12px; }
+  #svt-settings .svt-hist-toolbar { gap:4px; }
+  #svt-settings .svt-hist-toolbar button { flex:1 1 auto; min-width:0; }
+  #svt-settings .svt-hist-toolbar select { flex:1 1 140px; min-width:0; }
+  #svt-settings .svt-hist-count { flex:1 0 100%; }
+}
 @media (max-width: 720px) {
-  #svt-settings { padding: 12px; }
+  #svt-settings { --svt-snail-size: 22px; }
   #svt-settings .svt-set-head { grid-template-columns: auto 1fr auto; }
+  #svt-settings .svt-hist-row { grid-template-columns: minmax(0,1fr); min-height:78px; }
+  #svt-settings .svt-hist-actions { justify-content: flex-end; flex-wrap: wrap; }
+  #svt-settings .svt-hist-actions button { width:32px; height:32px; }
+  #svt-settings .svt-hist-toolbar button { padding:8px 10px; flex:1 1 auto; }
+  #svt-settings .svt-hist-tabs { overflow-x:auto; }
+  #svt-settings .svt-hist-count { flex:1 0 100%; }
+  #svt-settings .svt-set-custom-select { width: 100%; }
+  #svt-settings .svt-hist-toolbar { gap: 4px; }
+  #svt-settings .svt-set-btn { min-width: 0; }
   #svt-settings .svt-set-status { display: none; }
   #svt-settings .svt-set-body { grid-template-columns: 1fr; }
   #svt-settings .svt-set-nav {
@@ -10134,8 +11507,9 @@ transition-duration: 0.01ms !important;
 #svt-download-panel .svt-download-frame i:nth-child(2) { top:10px; right:10px; border-left:0; border-bottom:0; }
 #svt-download-panel .svt-download-frame i:nth-child(3) { bottom:10px; left:10px; border-right:0; border-top:0; }
 #svt-download-panel .svt-download-frame i:nth-child(4) { right:10px; bottom:10px; border-left:0; border-top:0; }
-#svt-settings .svt-set-shell { max-height: min(720px, calc(100vh - 36px)); }
-#svt-settings .svt-set-main { height:480px; min-height:480px; overflow-y:auto; scrollbar-width:thin; scrollbar-color:rgba(122,244,255,.55) rgba(6,16,24,.55); }
+#svt-settings .svt-set-main { height:480px; min-height:0; max-height:none; overflow-y:auto; scrollbar-width:thin; scrollbar-color:rgba(122,244,255,.55) rgba(6,16,24,.55); }
+#svt-settings.has-resized .svt-set-body { min-height: 0; flex: 1; }
+#svt-settings .svt-set-body { min-height: 420px; }
 #svt-settings .svt-set-main::-webkit-scrollbar { width:8px; }
 #svt-settings .svt-set-main::-webkit-scrollbar-track { background:rgba(6,16,24,.55); border-radius:8px; }
 #svt-settings .svt-set-main::-webkit-scrollbar-thumb { background:rgba(122,244,255,.55); border-radius:8px; }
@@ -10144,17 +11518,82 @@ transition-duration: 0.01ms !important;
 #svt-settings .svt-set-api-field input { min-width:0; width:auto !important; flex:1; }
 #svt-settings .svt-set-api-toggle { width:32px; height:32px; flex:0 0 32px; display:grid; place-items:center; border:1px solid rgba(122,244,255,.22); border-radius:8px; background:#091923; color:#dffaff; cursor:pointer; }
 #svt-settings .svt-set-api-toggle svg { width:18px; height:18px; }
-#svt-settings .svt-set-snail { position:fixed; z-index:100051; width:28px; height:28px; object-fit:contain; pointer-events:none; transform-origin:center; opacity:1; visibility:visible; }
-#svt-settings .svt-set-custom-select { position:relative; width:80%; display:inline-block; }
+#svt-settings .svt-set-custom-select { position:relative; width:100%; display:inline-block; }
 #svt-settings .svt-set-custom-select > select { display:none !important; }
 #svt-settings .svt-set-select-trigger { width:100%; height:32px; text-align:left; border-radius:8px; border:1px solid rgba(122,244,255,.18); background:#091923; color:#eafcff; padding:0 10px; cursor:pointer; }
-#svt-settings .svt-set-options { display:none; position:absolute; z-index:20; left:0; right:0; top:36px; max-height:180px; overflow:auto; padding:4px; border-radius:8px; border:1px solid rgba(122,244,255,.25); background:#07141c; box-shadow:0 12px 28px rgba(0,0,0,.45); }
+#svt-settings .svt-set-options { display:none; position:fixed; z-index:100060; max-height:180px; overflow:auto; padding:4px; border-radius:8px; border:1px solid rgba(122,244,255,.25); background:#07141c; box-shadow:0 12px 28px rgba(0,0,0,.45); }
 #svt-settings .svt-set-options.is-open { display:block; }
+#svt-settings .svt-set-options[hidden] { display:none !important; }
 #svt-settings .svt-set-options button { display:block; width:100%; border:0; background:transparent; color:#dffaff; text-align:left; padding:7px 8px; border-radius:6px; cursor:pointer; }
 #svt-settings .svt-set-options button:hover,#svt-settings .svt-set-options button.is-selected { background:rgba(18,181,203,.22); }
 #svt-settings details.svt-set-covstyle { border:1px solid rgba(122,244,255,.16); border-radius:10px; padding:8px 10px; }
 #svt-settings details.svt-set-covstyle > summary { cursor:pointer; color:#dffaff; font-weight:600; }
 #svt-settings details.svt-set-covstyle:not([open]) > :not(summary) { display:none; }
+#svt-settings .svt-set-pane[data-pane="history"] { min-height:0; }
+#svt-settings .svt-hist-tabs { display:flex; gap:18px; border-bottom:1px solid rgba(122,244,255,.14); }
+#svt-settings .svt-hist-toolbar button { border:1px solid rgba(122,244,255,.22); border-radius:999px; background:rgba(122,244,255,.08); color:#e7f7fb; padding:6px 12px; font:inherit; font-size:12px; cursor:pointer; }
+#svt-settings .svt-hist-tabs button { border:0; border-radius:0; background:transparent; color:#8eacb8; padding:8px 2px 10px; font:inherit; font-size:13px; cursor:pointer; }
+#svt-settings .svt-hist-tabs button.is-active { background:transparent; color:var(--svt-cyan); box-shadow:inset 0 -2px 0 var(--svt-cyan); }
+#svt-settings .svt-set-pane .svt-hist-search,
+#svt-settings .svt-set-pane .svt-hist-check,
+#svt-settings .svt-set-pane .svt-hist-group header label { display:flex; grid-template-columns:none; min-height:0; padding:0; background:transparent; border:0; box-shadow:none; }
+#svt-settings .svt-hist-search { display:flex; align-items:center; gap:8px; border:1px solid rgba(122,244,255,.18); border-radius:10px; background:#091923; padding:0 10px; }
+#svt-settings .svt-hist-search svg { width:16px; height:16px; color:#8eacb8; }
+#svt-settings .svt-hist-search input { flex:1; width:auto; height:34px; border:0; background:transparent; color:#eafcff; font:inherit; outline:none; text-align:left; }
+#svt-settings .svt-hist-check input,
+#svt-settings .svt-hist-group header input { width:14px; height:14px; }
+#svt-settings .svt-hist-count { color:#8eacb8; font-size:12px; margin-right:auto; }
+#svt-settings .svt-hist-toolbar { display:flex; flex-wrap:wrap; gap:6px; align-items:center; padding:2px 0 4px; background:transparent; }
+#svt-settings .svt-hist-row:hover { border-color:rgba(122,244,255,.32); }
+#svt-settings .svt-hist-row:focus-within { outline:1px solid rgba(122,244,255,.4); }
+#svt-settings .svt-hist-toolbar select { width:auto; min-width:132px; height:30px; border:1px solid rgba(122,244,255,.18); border-radius:8px; background:#091923; color:#eafcff; padding:0 8px; }
+#svt-settings .svt-hist-list { display:flex; flex-direction:column; gap:12px; }
+#svt-settings .svt-hist-group header { display:flex; justify-content:space-between; color:#8eacb8; font-size:12px; margin-bottom:6px; }
+#svt-settings .svt-hist-row { position:relative; display:grid; grid-template-columns:minmax(0,1fr) auto; gap:10px; align-items:center; min-height:64px; padding:10px 12px; overflow:hidden; border:1px solid rgba(122,244,255,.12); border-radius:12px; background-color:#07141c; cursor:pointer; }
+#svt-settings .svt-hist-thumb { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; pointer-events:none; }
+#svt-settings .svt-hist-row::after { content:""; position:absolute; inset:0; background:linear-gradient(90deg, rgba(7,20,28,.92) 0%, rgba(7,20,28,.62) 58%, rgba(7,20,28,.28) 100%); pointer-events:none; }
+#svt-settings .svt-hist-row.is-selected { border-color:rgba(122,244,255,.55); box-shadow:inset 0 0 0 1px rgba(122,244,255,.35); }
+#svt-settings .svt-hist-meta, #svt-settings .svt-hist-actions { position:relative; z-index:1; }
+#svt-settings .svt-hist-meta { min-width:0; }
+#svt-settings .svt-hist-meta strong { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:13px; }
+#svt-settings .svt-hist-meta span { color:#8eacb8; font-size:11px; }
+#svt-settings .svt-hist-actions { display:flex; gap:4px; }
+#svt-settings .svt-hist-actions button { width:28px; height:28px; display:grid; place-items:center; border:1px solid rgba(122,244,255,.18); border-radius:8px; background:#091923; color:#dffaff; cursor:pointer; }
+#svt-settings .svt-hist-actions svg { width:15px; height:15px; }
+#svt-settings .svt-hist-star { color:#8eacb8; }
+#svt-settings .svt-hist-star.is-on { color:#fbbc04; }
+#svt-settings .svt-hist-empty { color:#8eacb8; }
+@container (max-width: 640px) {
+  #svt-settings .svt-hist-row { grid-template-columns: minmax(0,1fr); }
+  #svt-settings .svt-hist-actions { justify-content: flex-end; flex-wrap: wrap; }
+  #svt-settings .svt-hist-tabs { gap:12px; overflow-x:auto; }
+  #svt-settings .svt-hist-toolbar { gap:4px; }
+  #svt-settings .svt-hist-toolbar button { flex:1 1 auto; min-width:0; }
+  #svt-settings .svt-hist-toolbar select { flex:1 1 140px; min-width:0; }
+  #svt-settings .svt-hist-count { flex:1 0 100%; }
+}
+@media (max-width: 720px) {
+  #svt-settings .svt-hist-row { grid-template-columns: minmax(0,1fr); min-height:78px; }
+  #svt-settings .svt-hist-actions { justify-content: flex-end; flex-wrap: wrap; }
+  #svt-settings .svt-hist-actions button { width:32px; height:32px; }
+}
+#svt-settings.is-busy .svt-set-status { border-color:rgba(251,188,4,.45); }
+#svt-hist-progress { position:fixed; top:12px; left:50%; transform:translateX(-50%); z-index:100080; display:grid; grid-template-columns:auto 88px auto; gap:8px; align-items:center; min-width:0; padding:6px 8px; border-radius:999px; border:1px solid rgba(122,244,255,.28); background:rgba(7,20,28,.94); color:#e7f7fb; box-shadow:0 8px 20px rgba(0,0,0,.35); font:11px "Google Sans",Roboto,Arial,sans-serif; }
+#svt-hist-progress span { color:#8eacb8; font-size:11px; white-space:nowrap; }
+#svt-hist-progress .svt-hist-progress-bar { height:4px; border-radius:99px; background:rgba(122,244,255,.12); overflow:hidden; }
+#svt-hist-progress i { display:block; height:100%; width:0; background:linear-gradient(90deg,#12b5cb,#7af4ff); }
+#svt-hist-progress button { border:0; background:transparent; color:#e7f7fb; font-size:14px; line-height:1; cursor:pointer; }
+#svt-hist-upload { position:fixed; inset:0; z-index:100070; display:grid; place-items:center; }
+#svt-hist-upload .svt-hist-upload-backdrop { position:absolute; inset:0; background:rgba(3,8,14,.55); }
+#svt-hist-upload .svt-hist-upload-shell { position:relative; width:min(420px,calc(100vw - 32px)); display:flex; flex-direction:column; gap:12px; padding:18px; border-radius:18px; border:1px solid rgba(122,244,255,.28); background:#07141c; color:#e7f7fb; }
+#svt-hist-upload header, #svt-hist-upload footer { display:flex; justify-content:space-between; align-items:center; gap:8px; }
+#svt-hist-upload select { height:34px; border:1px solid rgba(122,244,255,.18); border-radius:8px; background:#091923; color:#eafcff; }
+#svt-hist-upload .svt-hist-tags { display:flex; flex-wrap:wrap; gap:6px; }
+#svt-hist-upload .svt-hist-tags button { border:1px solid rgba(122,244,255,.22); border-radius:999px; background:transparent; color:#dffaff; padding:4px 10px; cursor:pointer; }
+#svt-hist-upload .svt-hist-tags button.is-on { background:rgba(18,181,203,.28); }
+#svt-hist-upload footer button { border:1px solid rgba(122,244,255,.22); border-radius:999px; padding:8px 14px; cursor:pointer; }
+#svt-hist-upload footer .primary { background:#12b5cb; color:#041016; border-color:transparent; }
+#svt-hist-upload footer .ghost { background:rgba(122,244,255,.08); color:#e7f7fb; }
 
 /* Map Making App custom panel */
 .svt-modal { background:rgba(32,33,36,.22) !important; }

@@ -6,6 +6,7 @@ function onPageLoad() {
     if (pageLoaded) return;
     pageLoaded = true;
     bindCompareLifecycle();
+    prefetchMmaMaps();
 
     waitForElement(SCENE_FOOTER, (sceneFooter) => {
         document.addEventListener("keydown", onKeyDown, true);
@@ -68,6 +69,11 @@ if (!pageLoaded) {
                     currentPano = result.panoId;
                     await getLOCATION(result);
                     if(LOCATION && LOCATION)updateAltitudeNGeneration();
+                    if (LOCATION) recordStreetViewVisit(LOCATION, {
+                        heading: result.h,
+                        pitch: result.t ? parseInt(result.t, 10) - 90 : 0,
+                        zoom: result.y ? Math.log2(180 / result.y) : 0,
+                    });
                     if (compareOn) markTimelinePicks();
                 }
                 else {
@@ -75,6 +81,11 @@ if (!pageLoaded) {
                         if(result.h)LOCATION.heading=result.h;
                         if(result.t)LOCATION.pitch=parseInt(result.t)-90;
                         if(result.y)LOCATION.zoom = Math.log2(180 / result.y);
+                        touchStreetViewVisit(LOCATION, {
+                            heading: LOCATION.heading,
+                            pitch: LOCATION.pitch,
+                            zoom: LOCATION.zoom,
+                        });
                     }
                 }
             } else if (!streetViewOpen() && (compareSession || compareOn) && !compareExiting) {
@@ -156,6 +167,11 @@ let onKeyDown = async (e) => {
     if (matchKeybind(e, binds.updateReport)) {
         e.stopImmediatePropagation();
         await generateUpdateReportText()
+    }
+
+    if (matchKeybind(e, binds.copyMeta)) {
+        e.stopImmediatePropagation();
+        await copyStreetViewMetadata();
     }
 
 }
