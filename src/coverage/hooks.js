@@ -2,10 +2,15 @@
 // Native mapcore Street View Coverage Layer Customizer (sxforms + Pzb hook)
 // =========================================================================
 function getCoverageStyleConfig() {
-    return {
+    const cfg = {
         ...DEFAULT_COVERAGE_STYLE,
         ...(CONFIG && CONFIG.COVERAGE_STYLE ? CONFIG.COVERAGE_STYLE : {}),
     };
+    if (typeof coreServiceOn === 'function') {
+        if (!coreServiceOn('CORE_COVERAGE_STYLE')) cfg.enabled = false;
+        if (!coreServiceOn('CORE_COVERAGE_FILTER')) cfg.filter = 'all';
+    }
+    return cfg;
 }
 
 function saveCoverageStyleConfig(nextStyle) {
@@ -678,16 +683,28 @@ function injectPageScript(code) {
     return true;
 }
 
+function streetViewOverlayCoreOn() {
+    return typeof coreServiceOn !== 'function' || coreServiceOn('CORE_STREETVIEW_OVERLAY');
+}
+
 function roadNameLabelsHidden() {
-    return !!isHidden || !CONFIG.ROAD_NAME_LABELS_VISIBILITY;
+    return streetViewOverlayCoreOn() && (!!isHidden || !CONFIG.ROAD_NAME_LABELS_VISIBILITY);
 }
 
 function roadNameLabels3dHidden() {
-    return !!isHidden || !CONFIG.ROAD_NAME_LABELS_3D_VISIBILITY;
+    return streetViewOverlayCoreOn() && (!!isHidden || !CONFIG.ROAD_NAME_LABELS_3D_VISIBILITY);
 }
 
 function streetViewPoiHidden() {
-    return !CONFIG.POI_VISIBILITY;
+    return streetViewOverlayCoreOn() && !CONFIG.POI_VISIBILITY;
+}
+
+function groundArrowHidden() {
+    return streetViewOverlayCoreOn() && (!!isHidden || CONFIG.GROUND_ARROW_VISIBILITY === false);
+}
+
+function groundCrossHidden() {
+    return streetViewOverlayCoreOn() && (!!isHidden || CONFIG.GROUND_CROSS_VISIBILITY === false);
 }
 
 function isStreetViewAugmentationTileUrl(url) {
@@ -847,6 +864,8 @@ function installStereoRoadLabelHook() {
                         if (count === 1950 || count === 1962) return;
                         if (isStereoRoadArrowShadowDraw(this, count, arguments[2], arguments[3])) return;
                     }
+                    if (groundArrowHidden() && (count === 12 || count === 150)) return;
+                    if (groundCrossHidden() && count === 6) return;
                 } catch (e) {}
                 return orig.apply(this, arguments);
             };

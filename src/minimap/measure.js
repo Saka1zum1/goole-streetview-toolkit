@@ -755,6 +755,10 @@ function openMinimapClearMeasureMenu(clientX, clientY) {
 }
 
 function startMinimapDistanceMeasure(seedLatLng) {
+    if (typeof coreServiceOn === 'function' && !coreServiceOn('CORE_MINIMAP_MEASURE')) {
+        showToast('Measure disabled');
+        return false;
+    }
     ensureStreetViewMinimapExpanded();
     const host = getStreetViewMinimapHost();
     if (!host) {

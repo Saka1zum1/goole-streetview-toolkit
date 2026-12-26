@@ -43,47 +43,8 @@ function addButtons(symbol, position) {
     if (!detectButton) {
         detectButton = createButton("detect-button");
         addButtonHoverEffect(detectButton, svg_Url, svgUrl);
-        detectButton.addEventListener("click",async function() {
-            const dateSpan = TITLECARD_DATE_SELECTORS
-            .map(selector => document.querySelector(selector))
-            .find(el => el !== null);
-
-            if (dateSpan){
-                dateSpan.innerHTML='loading...'
-            }
-
-            try {
-                if (!LOCATION.year || !LOCATION.month) {
-                    console.error('Failed to get metadata');
-                    return;
-                }
-
-                capturePano=LOCATION.panoId;
-
-                const timeRange = monthToTimestamp([LOCATION.year, LOCATION.month]);
-                if (!timeRange) {
-                    console.error('Failed to convert panoDate to timestamp');
-                    return;
-                }
-
-                const captureTime = await binarySearch({lat: LOCATION.lat, lng: LOCATION.lng}, timeRange.startDate, timeRange.endDate);
-                if (!captureTime) {
-                    console.error('Failed to get capture time');
-                    return;
-                }
-                const localTime=await getLocal([LOCATION.lat,LOCATION.lng],captureTime)
-
-                if(!localTime){
-                    console.error('Failed to get exact time');
-                }
-                formattedTime=formatTimestamp(localTime)
-                if(dateSpan){
-                    dateSpan.textContent = formattedTime;
-                }
-
-            } catch (error) {
-                console.error(error);
-            }
+        detectButton.addEventListener("click", async function() {
+            await fetchExactCaptureTime();
         })
     }
 
@@ -183,7 +144,40 @@ function observePositionChanges() {
     observer.observe(document.body, { childList: true, subtree: true });
 }
 
+async function fetchExactCaptureTime() {
+    const dateSpan = TITLECARD_DATE_SELECTORS
+        .map(selector => document.querySelector(selector))
+        .find(el => el !== null);
+    if (dateSpan) dateSpan.innerHTML = 'loading...';
+    try {
+        if (!LOCATION || !LOCATION.year || !LOCATION.month) {
+            console.error('Failed to get metadata');
+            return null;
+        }
+        capturePano = LOCATION.panoId;
+        const timeRange = monthToTimestamp([LOCATION.year, LOCATION.month]);
+        if (!timeRange) {
+            console.error('Failed to convert panoDate to timestamp');
+            return null;
+        }
+        const captureTime = await binarySearch({lat: LOCATION.lat, lng: LOCATION.lng}, timeRange.startDate, timeRange.endDate);
+        if (!captureTime) {
+            console.error('Failed to get capture time');
+            return null;
+        }
+        const localTime = await getLocal([LOCATION.lat, LOCATION.lng], captureTime);
+        if (!localTime) console.error('Failed to get exact time');
+        formattedTime = formatTimestamp(localTime);
+        if (dateSpan) dateSpan.textContent = formattedTime;
+        return formattedTime;
+    } catch (error) {
+        console.error(error);
+        return null;
+    }
+}
+
 async function updateAltitudeNGeneration(){
+    if (typeof coreServiceOn === 'function' && !coreServiceOn('CORE_ALTITUDE')) return;
     const logo = document.querySelector(TITLECARD_LOGO);
     const logoSpan = document.querySelector(TITLECARD_ALTITUDE);
     if(LOCATION.generation && logo && LOCATION.generation != 'ari') logo.style.backgroundImage=`url(${getGenerationIcon(LOCATION.generation)})`;

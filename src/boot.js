@@ -6,7 +6,7 @@ function onPageLoad() {
     if (pageLoaded) return;
     pageLoaded = true;
     bindCompareLifecycle();
-    prefetchMmaMaps();
+    if (typeof coreServiceOn !== 'function' || coreServiceOn('CORE_MMA_PREFETCH')) prefetchMmaMaps();
 
     waitForElement(SCENE_FOOTER, (sceneFooter) => {
         document.addEventListener("keydown", onKeyDown, true);
@@ -23,7 +23,7 @@ function onPageLoad() {
                 addUploadButtonToPage();
                 addNoteButtonToPage();
                 addSettingsButtonToPage();
-                syncCompareSession();
+                if (coreServiceOn('CORE_COMPARE')) syncCompareSession();
             } else {
                 document.getElementById('mwstmm-main')?.remove();
                 document.getElementById('note-btn')?.remove();
@@ -50,15 +50,17 @@ if (!pageLoaded) {
     setInterval(async () => {
         try {
             if (document.body) {
-                if (!coveragePzbHookInstalled || !coverageLayerSpecHookInstalled) tryInstallCoverageLayerFilterHook();
-                installCoverageStyleWorkerHook();
-                installMinimapCoverageTileHook();
-                refreshMinimapCoverageTiles();
+                if (coreServiceOn('CORE_COVERAGE_FILTER') && (!coveragePzbHookInstalled || !coverageLayerSpecHookInstalled)) tryInstallCoverageLayerFilterHook();
+                if (coreServiceOn('CORE_COVERAGE_STYLE') || coreServiceOn('CORE_COVERAGE_FILTER')) installCoverageStyleWorkerHook();
+                if (coreServiceOn('CORE_MINIMAP_COVERAGE')) {
+                    installMinimapCoverageTileHook();
+                    refreshMinimapCoverageTiles();
+                }
                 syncCoverageBarVisibility();
                 applyPegmanStyle();
-                syncMinimapMeasureLifecycle();
+                if (coreServiceOn('CORE_MINIMAP_MEASURE')) syncMinimapMeasureLifecycle();
             }
-            syncCompareSession();
+            if (coreServiceOn('CORE_COMPARE')) syncCompareSession();
             const result = extractParams(window.location.href);
             if (result && result.panoId) {
                 if(!document.getElementById('note-btn')) return;
@@ -69,6 +71,7 @@ if (!pageLoaded) {
                     currentPano = result.panoId;
                     await getLOCATION(result);
                     if(LOCATION && LOCATION)updateAltitudeNGeneration();
+                    if (LOCATION && coreServiceOn('CORE_REALTIME_EXACT_TIME')) fetchExactCaptureTime();
                     if (LOCATION) recordStreetViewVisit(LOCATION, {
                         heading: result.h,
                         pitch: result.t ? parseInt(result.t, 10) - 90 : 0,
@@ -124,6 +127,25 @@ let onKeyDown = async (e) => {
         return;
     }
     const binds = mergeKeybinds(CONFIG.KEYBINDS);
+    if (matchKeybind(e, binds.toggleSettings)) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        if (document.getElementById('svt-settings')) closeSettingsPanel();
+        else showSettingsPopup();
+        return;
+    }
+    if (matchKeybind(e, binds.openMma)) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        clickedMapButton();
+        return;
+    }
+    if (matchKeybind(e, binds.exactTime)) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        fetchExactCaptureTime();
+        return;
+    }
     if (matchKeybind(e, binds.importPrevious)) {
         if(!previousMapId) return
         e.stopImmediatePropagation();

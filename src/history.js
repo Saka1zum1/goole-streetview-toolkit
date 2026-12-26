@@ -295,6 +295,7 @@ function getHistoryRecord(id) {
 }
 
 function recordStreetViewVisit(location, pov) {
+    if (typeof coreServiceOn === 'function' && !coreServiceOn('CORE_AUTO_HISTORY')) return;
     if (!location || !location.panoId) return;
     const state = loadHistoryState();
     const now = Date.now();
@@ -337,6 +338,7 @@ function recordStreetViewVisit(location, pov) {
 }
 
 function touchStreetViewVisit(location, pov) {
+    if (typeof coreServiceOn === 'function' && !coreServiceOn('CORE_AUTO_HISTORY')) return;
     if (!location || !location.panoId) return;
     if (historyLastPano !== location.panoId) {
         recordStreetViewVisit(location, pov);

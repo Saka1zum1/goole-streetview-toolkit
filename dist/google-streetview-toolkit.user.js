@@ -7,16 +7,32 @@
 // @name:de      Google Street View Toolkit | Panorama-Downloader
 // @name:es      Google Street View Toolkit | Descargador de panoramas
 // @name:ru      Google Street View Toolkit | Загрузчик панорам
-// @description        find exact time | download panorama | seen/bookmark history | copy metadata field | save to MMA | unlock minimap zoom
-// @description:zh-CN  获取精确拍摄时间 | 下载全景 | 浏览历史与书签 | 快捷键复制元数据字段 | 导入 Map Making App | 解除小地图缩放限制
-// @description:zh-TW  查詢精確拍攝時間 | 下載全景 | 瀏覽紀錄與書籤 | 快捷鍵複製中繼資料欄位 | 匯入 Map Making App | 解除小地圖縮放限制
-// @description:ja     撮影日時の確認 | パノラマ DL | 閲覧履歴・ブックマーク | メタデータ項目のコピー | Map Making App へインポート
-// @description:fr     Date de capture exacte | Télécharger panoramas | Historique vu/signets | Copier un champ métadonnée | Import Map Making App
-// @description:de     Genaues Aufnahmedatum | Panoramen laden | Verlauf & Lesezeichen | Metadatenfeld kopieren | Map Making App Import
-// @description:es     Fecha exacta | Descargar panoramas | Historial visto/marcadores | Copiar campo de metadatos | Importar a MMA
-// @description:ru     Точная дата съёмки | Загрузка панорам | История и закладки | Копирование поля метаданных | Импорт в MMA
+// @name:pl      Google Street View Toolkit | Pobieranie panoram
+// @name:it      Google Street View Toolkit | Download panorama
+// @name:tr      Google Street View Toolkit | Panorama indirici
+// @name:id      Google Street View Toolkit | Pengunduh panorama
+// @name:ko      Google 스트리트 뷰 툴킷 | 파노라마 다운로더
+// @name:th      Google Street View Toolkit | ดาวน์โหลดพาโนรามา
+// @name:ar      مجموعة أدوات Google Street View | تنزيل البانوراما
+// @name:pt-BR    Google Street View Toolkit | Baixador de panoramas
+// @description        find exact time | download panorama | history & bookmarks | metadata copy | MMA import | minimap zoom | Core toggles
+// @description:zh-CN  精确拍摄时间 | 全景下载 | 浏览历史与书签 | 复制元数据字段 | 导入 Map Making App | 小地图缩放 | Core 性能开关
+// @description:zh-TW  精確拍攝時間 | 全景下載 | 瀏覽紀錄與書籤 | 複製中繼資料欄位 | 匯入 Map Making App | 小地圖縮放 | Core 效能開關
+// @description:ja     撮影日時 | パノラマ DL | 履歴・ブックマーク | メタデータコピー | MMA インポート | ミニマップ | Core 切替
+// @description:fr     Date exacte | Télécharger panoramas | Historique | Copier métadonnées | Import MMA | Minimap | Options Core
+// @description:de     Aufnahmedatum | Panoramen laden | Verlauf & Lesezeichen | Metadaten kopieren | MMA-Import | Minimap | Core-Dienste
+// @description:es     Fecha exacta | Descargar panoramas | Historial | Copiar metadatos | Importar MMA | Minimap | Servicios Core
+// @description:ru     Точная дата | Загрузка панорам | История | Копия метаданных | Импорт MMA | Миникарта | Переключатели Core
+// @description:pl     Dokładna data | Pobieranie panoram | Historia | Kopiowanie metadanych | Import MMA | Minimapa | Usługi Core
+// @description:it     Data esatta | Download panorama | Cronologia | Copia metadati | Import MMA | Minimappa | Servizi Core
+// @description:tr     Kesin çekim tarihi | Panorama indir | Geçmiş | Meta veri kopyala | MMA aktar | Minimap | Core anahtarları
+// @description:id     Waktu pemotretan | Unduh panorama | Riwayat | Salin metadata | Impor MMA | Minimap | Tombol Core
+// @description:ko     정확한 촬영 시각 | 파노라마 다운로드 | 기록·북마크 | 메타데이터 복사 | MMA 가져오기 | 미니맵 | Core 설정
+// @description:th     เวลาถ่ายภาพ | ดาวน์โหลดพาโนรามา | ประวัติ | คัดลอกเมตาดาตา | นำเข้า MMA | มินิแมป | สวิตช์ Core
+// @description:ar     وقت التصوير | تنزيل البانوراما | السجل | نسخ بيانات وصفية | استيراد MMA | الخريطة المصغرة | خدمات Core
+// @description:pt-BR  Hora exata | Baixar panoramas | Histórico | Copiar metadados | Importar MMA | Minimapa | Serviços Core
 // @namespace    https://greasyfork.org/users/1179204
-// @version      3.0.3.1
+// @version      3.0.4
 // @author       KaKa
 // @license      MIT
 // @include      *://maps.google.com/*
@@ -38,6 +54,7 @@
 // @connect      google.com
 // @connect      maps.gstatic.com
 // @connect      streetviewpixels-pa.googleapis.com
+// @connect      cdn.discordapp.com
 // ==/UserScript==
 
 (function() {
@@ -141,6 +158,8 @@ const DEFAULT_CONFIG={
     ROAD_NAME_LABELS_VISIBILITY: true,
     ROAD_NAME_LABELS_3D_VISIBILITY: true,
     POI_VISIBILITY:true,
+    GROUND_ARROW_VISIBILITY: true,
+    GROUND_CROSS_VISIBILITY: true,
     COVERAGE_PREFERENCE: 0,
     OSM_ADDRESS:false,
     COVERAGE_STYLE: { ...DEFAULT_COVERAGE_STYLE },
@@ -153,17 +172,35 @@ const DEFAULT_CONFIG={
     SNAIL_SPEED: 1,
     SNAIL_KEEP_POSITION: true,
     COPY_META_FIELD: 'coordinates',
+    CORE_COVERAGE_FILTER: true,
+    CORE_COVERAGE_STYLE: true,
+    CORE_AUTO_HISTORY: true,
+    CORE_REALTIME_EXACT_TIME: false,
+    CORE_MINIMAP_ZOOM: true,
+    CORE_MINIMAP_COVERAGE: true,
+    CORE_MINIMAP_MEASURE: true,
+    CORE_PEGMAN_STYLE: true,
+    CORE_STREETVIEW_OVERLAY: true,
+    CORE_COMPARE: true,
+    CORE_ALTITUDE: true,
+    CORE_MMA_PREFETCH: true,
     KEYBINDS: {
+        toggleSettings: { enabled: true, key: 'tab', shift: false, ctrl: false, alt: false, meta: false },
+        openMma: { enabled: true, key: 'm', shift: false, ctrl: false, alt: false, meta: false },
+        exactTime: { enabled: true, key: 't', shift: false, ctrl: false, alt: false, meta: false },
         importPrevious: { enabled: true, key: 'z', shift: true, ctrl: false, alt: false, meta: false, shiftOrMeta: true },
         focusGuide: { enabled: true, key: 'x', shift: false, ctrl: false, alt: false, meta: false },
         hideUi: { enabled: true, key: 'h', shift: false, ctrl: false, alt: false, meta: false },
         copyLink: { enabled: true, key: 'c', shift: false, ctrl: false, alt: false, meta: false },
         updateReport: { enabled: true, key: 'v', shift: false, ctrl: false, alt: false, meta: false, shiftOptional: true },
-        copyMeta: { enabled: true, key: 'm', shift: false, ctrl: false, alt: false, meta: false },
+        copyMeta: { enabled: true, key: 'r', shift: false, ctrl: false, alt: false, meta: false },
     },
 };
 
 const KEYBIND_ACTIONS = [
+    { id: 'toggleSettings', label: 'Toggle settings panel' },
+    { id: 'openMma', label: 'Open Save to MMA' },
+    { id: 'exactTime', label: 'Get exact time' },
     { id: 'importPrevious', label: 'Import to previous map' },
     { id: 'focusGuide', label: 'Toggle focus line' },
     { id: 'hideUi', label: 'Hide interface' },
@@ -171,6 +208,27 @@ const KEYBIND_ACTIONS = [
     { id: 'updateReport', label: 'Generate update report' },
     { id: 'copyMeta', label: 'Copy metadata' },
 ];
+
+const CORE_SERVICE_FLAGS = [
+    'CORE_COVERAGE_FILTER',
+    'CORE_COVERAGE_STYLE',
+    'CORE_AUTO_HISTORY',
+    'CORE_REALTIME_EXACT_TIME',
+    'CORE_MINIMAP_ZOOM',
+    'CORE_MINIMAP_COVERAGE',
+    'CORE_MINIMAP_MEASURE',
+    'CORE_PEGMAN_STYLE',
+    'CORE_STREETVIEW_OVERLAY',
+    'CORE_COMPARE',
+    'CORE_ALTITUDE',
+    'CORE_MMA_PREFETCH',
+];
+
+function coreServiceOn(flag) {
+    if (!CONFIG) return DEFAULT_CONFIG[flag] !== false;
+    if (flag === 'CORE_REALTIME_EXACT_TIME') return CONFIG.CORE_REALTIME_EXACT_TIME === true;
+    return CONFIG[flag] !== false;
+}
 
 function clampHistoryMax(value) {
     const n = parseInt(value, 10);
@@ -222,7 +280,12 @@ function loadMergedConfig() {
         SNAIL_SPEED: clampAnimSpeed(saved.SNAIL_SPEED),
         SNAIL_KEEP_POSITION: saved.SNAIL_KEEP_POSITION !== false,
         COPY_META_FIELD: normalizeCopyMetaField(saved),
+        CORE_REALTIME_EXACT_TIME: saved.CORE_REALTIME_EXACT_TIME === true,
     };
+    CORE_SERVICE_FLAGS.forEach((flag) => {
+        if (flag === 'CORE_REALTIME_EXACT_TIME') return;
+        merged[flag] = saved[flag] !== false;
+    });
     delete merged.COPY_META_FIELDS;
     if (saved.ROAD_NAME_LABELS_3D_VISIBILITY === undefined && saved.ROAD_NAME_LABELS_VISIBILITY !== undefined) {
         merged.ROAD_NAME_LABELS_3D_VISIBILITY = !!saved.ROAD_NAME_LABELS_VISIBILITY;
@@ -253,11 +316,17 @@ const settingUrl=svgToUrl(settingSvg)
 
 const SVT_ICON_PATHS = {
     general: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9c.3.6.9 1 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',
-    integration: '<path d="M8 7h3v3H8z"/><path d="M13 14h3v3h-3z"/><path d="M11 8.5h4V12"/><path d="M9 12v3.5h4"/>',
+    core: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9c.3.6.9 1 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',
+    integration: '<path d="M8.5 4.5h3.2a1.8 1.8 0 0 1 3.6 0H19a1.5 1.5 0 0 1 1.5 1.5v3.8a1.8 1.8 0 0 0 0 3.6V19A1.5 1.5 0 0 1 19 20.5h-3.8a1.8 1.8 0 0 0-3.6 0H8.5A1.5 1.5 0 0 1 7 19v-3.7a1.8 1.8 0 0 1 0-3.6V6A1.5 1.5 0 0 1 8.5 4.5z"/>',
     coverage: '<path d="M4 8l8-4 8 4-8 4-8-4z"/><path d="M4 12l8 4 8-4M4 16l8 4 8-4"/>',
-    overlay: '<path d="M4 16c4-8 12-8 16 0"/><circle cx="12" cy="16" r="2"/>',
+    visibility: '<path d="M4 16c4-8 12-8 16 0"/><circle cx="12" cy="16" r="2"/>',
+    chronograph: '<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 1.5"/><path d="M9 3h6"/><path d="M12 3v2"/>',
+    measure: '<path d="M4 16.5 16.5 4 20 7.5 7.5 20z"/><path d="M8 12.5l1.5 1.5M11 9.5l1.5 1.5M14 6.5l1.5 1.5"/>',
+    data: '<ellipse cx="12" cy="6" rx="7" ry="3"/><path d="M5 6v6c0 1.7 3.1 3 7 3s7-1.3 7-3V6"/><path d="M5 12v6c0 1.7 3.1 3 7 3s7-1.3 7-3v-6"/>',
+    animation: '<circle cx="12" cy="12" r="9"/><path d="M10 8.5v7l6-3.5z"/>',
     keybinds: '<rect x="3" y="7" width="18" height="11" rx="2"/><path d="M7 11h.01M11 11h.01M15 11h.01M8 14h8"/>',
     promotion: '<path d="M4 10h16v10H4z"/><path d="M3 7h18v3H3z"/><path d="M12 7v13"/><path d="M12 7H8.5a2.5 2.5 0 1 1 2.5-2.5C11 5.8 12 7 12 7z"/><path d="M12 7h3.5A2.5 2.5 0 1 0 13 4.5C13 5.8 12 7 12 7z"/>',
+    tools: '<path d="M4 4h7v7H4z"/><path d="M13 4h7v7h-7z"/><path d="M4 13h7v7H4z"/><path d="M13 13h7v7h-7z"/>',
     about: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5"/><path d="M12 8h.01"/>',
     close: '<path d="M7 7l10 10M17 7L7 17"/>',
     reload: '<path d="M4.5 12a7.5 7.5 0 0 1 12.7-5.4L20 9"/><path d="M20 4v5h-5"/><path d="M19.5 12a7.5 7.5 0 0 1-12.7 5.4L4 15"/><path d="M4 20v-5h5"/>',
@@ -721,6 +790,7 @@ function getHistoryRecord(id) {
 }
 
 function recordStreetViewVisit(location, pov) {
+    if (typeof coreServiceOn === 'function' && !coreServiceOn('CORE_AUTO_HISTORY')) return;
     if (!location || !location.panoId) return;
     const state = loadHistoryState();
     const now = Date.now();
@@ -763,6 +833,7 @@ function recordStreetViewVisit(location, pov) {
 }
 
 function touchStreetViewVisit(location, pov) {
+    if (typeof coreServiceOn === 'function' && !coreServiceOn('CORE_AUTO_HISTORY')) return;
     if (!location || !location.panoId) return;
     if (historyLastPano !== location.panoId) {
         recordStreetViewVisit(location, pov);
@@ -922,7 +993,8 @@ function formatKeybind(bind) {
         if (bind.shift) parts.push('Shift');
         if (bind.meta) parts.push('Meta');
     }
-    const key = String(bind.key || '').length === 1 ? String(bind.key).toUpperCase() : String(bind.key || '');
+    const rawKey = String(bind.key || '');
+    const key = rawKey.length === 1 ? rawKey.toUpperCase() : (rawKey ? rawKey.charAt(0).toUpperCase() + rawKey.slice(1) : '');
     parts.push(key || 'Unset');
     return parts.join(' + ');
 }
@@ -1065,6 +1137,8 @@ function fillSettingsForm(root, cfg) {
     setCheck('svt-set-labels', cfg.ROAD_NAME_LABELS_VISIBILITY);
     setCheck('svt-set-labels-3d', cfg.ROAD_NAME_LABELS_3D_VISIBILITY);
     setCheck('svt-set-poi', cfg.POI_VISIBILITY);
+    setCheck('svt-set-ground-arrow', cfg.GROUND_ARROW_VISIBILITY !== false);
+    setCheck('svt-set-ground-cross', cfg.GROUND_CROSS_VISIBILITY !== false);
     setCheck('svt-set-unofficial', cfg.UNOFFICIAL_COVERAGE);
     set('svt-set-filter', (cfg.COVERAGE_STYLE && cfg.COVERAGE_STYLE.filter) || 'all');
     set('svt-set-pegman', cfg.PEGMAN_STYLE || 'auto');
@@ -1076,6 +1150,18 @@ function fillSettingsForm(root, cfg) {
     set('svt-set-snail-speed', String(cfg.SNAIL_SPEED));
     setCheck('svt-set-snail-keep', cfg.SNAIL_KEEP_POSITION !== false);
     set('svt-set-meta-field', cfg.COPY_META_FIELD || DEFAULT_CONFIG.COPY_META_FIELD);
+    setCheck('svt-set-core-filter', cfg.CORE_COVERAGE_FILTER !== false);
+    setCheck('svt-set-core-style', cfg.CORE_COVERAGE_STYLE !== false);
+    setCheck('svt-set-core-history', cfg.CORE_AUTO_HISTORY !== false);
+    setCheck('svt-set-core-realtime', cfg.CORE_REALTIME_EXACT_TIME === true);
+    setCheck('svt-set-core-minimap-zoom', cfg.CORE_MINIMAP_ZOOM !== false);
+    setCheck('svt-set-core-minimap-cov', cfg.CORE_MINIMAP_COVERAGE !== false);
+    setCheck('svt-set-core-measure', cfg.CORE_MINIMAP_MEASURE !== false);
+    setCheck('svt-set-core-pegman', cfg.CORE_PEGMAN_STYLE !== false);
+    setCheck('svt-set-core-overlay', cfg.CORE_STREETVIEW_OVERLAY !== false);
+    setCheck('svt-set-core-compare', cfg.CORE_COMPARE !== false);
+    setCheck('svt-set-core-altitude', cfg.CORE_ALTITUDE !== false);
+    setCheck('svt-set-core-mma', cfg.CORE_MMA_PREFETCH !== false);
     const api = root.querySelector('#svt-set-api');
     if (api) api.type = cfg.MAP_MAKING_API_KEY === 'PASTE_YOUR_KEY_HERE' ? 'text' : 'password';
     fillSettingsKeybinds(root, cfg);
@@ -1093,13 +1179,13 @@ function readSettingsForm(root) {
         root.querySelectorAll('[data-pane]').forEach((pane) => pane.classList.toggle('is-active', pane.dataset.pane === section));
     };
     if (isNaN(accuracy) || accuracy <= 0 || !Number.isInteger(accuracy)) {
-        jump('general');
+        jump('chronograph');
         error.textContent = 'Accuracy must be a positive integer.';
         return null;
     }
     const histMax = parseInt(val('svt-set-hist-max'), 10);
     if (isNaN(histMax) || histMax < 10 || histMax > 5000 || !Number.isInteger(histMax)) {
-        jump('general');
+        jump('data');
         error.textContent = 'History max locations must be an integer between 10 and 5000.';
         return null;
     }
@@ -1135,10 +1221,12 @@ function readSettingsForm(root) {
         ROAD_NAME_LABELS_VISIBILITY: checked('svt-set-labels'),
         ROAD_NAME_LABELS_3D_VISIBILITY: checked('svt-set-labels-3d'),
         POI_VISIBILITY: checked('svt-set-poi'),
+        GROUND_ARROW_VISIBILITY: checked('svt-set-ground-arrow'),
+        GROUND_CROSS_VISIBILITY: checked('svt-set-ground-cross'),
         UNOFFICIAL_COVERAGE: checked('svt-set-unofficial'),
         COVERAGE_PREFERENCE: Number(val('svt-set-coverage')),
         OSM_ADDRESS: checked('svt-set-osm'),
-        COVERAGE_STYLE: { ...getCoverageStyleConfig(), filter: val('svt-set-filter') },
+        COVERAGE_STYLE: { ...DEFAULT_COVERAGE_STYLE, ...(CONFIG.COVERAGE_STYLE || {}), filter: val('svt-set-filter') },
         PEGMAN_STYLE: val('svt-set-pegman') || 'auto',
         HISTORY_MAX: histMax,
         HISTORY_MAX_AGE_DAYS: Number(val('svt-set-hist-age')),
@@ -1148,6 +1236,18 @@ function readSettingsForm(root) {
         SNAIL_SPEED: Number(val('svt-set-snail-speed')),
         SNAIL_KEEP_POSITION: checked('svt-set-snail-keep'),
         COPY_META_FIELD: val('svt-set-meta-field') || DEFAULT_CONFIG.COPY_META_FIELD,
+        CORE_COVERAGE_FILTER: checked('svt-set-core-filter'),
+        CORE_COVERAGE_STYLE: checked('svt-set-core-style'),
+        CORE_AUTO_HISTORY: checked('svt-set-core-history'),
+        CORE_REALTIME_EXACT_TIME: checked('svt-set-core-realtime'),
+        CORE_MINIMAP_ZOOM: checked('svt-set-core-minimap-zoom'),
+        CORE_MINIMAP_COVERAGE: checked('svt-set-core-minimap-cov'),
+        CORE_MINIMAP_MEASURE: checked('svt-set-core-measure'),
+        CORE_PEGMAN_STYLE: checked('svt-set-core-pegman'),
+        CORE_STREETVIEW_OVERLAY: checked('svt-set-core-overlay'),
+        CORE_COMPARE: checked('svt-set-core-compare'),
+        CORE_ALTITUDE: checked('svt-set-core-altitude'),
+        CORE_MMA_PREFETCH: checked('svt-set-core-mma'),
         KEYBINDS: keybinds,
     };
 }
@@ -1248,13 +1348,15 @@ function showSettingsPopup() {
         <div class="svt-set-backdrop" data-act="close"></div>
         <div class="svt-set-shell" role="dialog" aria-modal="true" aria-labelledby="svt-set-title" tabindex="-1">
           <div class="svt-set-surface">
-            <div class="svt-set-frame" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
-            <div class="svt-set-grid" aria-hidden="true"></div>
-            <div class="svt-set-scan" aria-hidden="true"></div>
-            <div class="svt-set-beam" aria-hidden="true"></div>
-            <div class="svt-set-orbit" aria-hidden="true"><i></i><i></i><i></i></div>
+            <div class="svt-set-deco" aria-hidden="true">
+              <div class="svt-set-frame"><i></i><i></i><i></i><i></i></div>
+              <div class="svt-set-grid"></div>
+              <div class="svt-set-scan"></div>
+              <div class="svt-set-beam"></div>
+              <div class="svt-set-orbit"><i></i><i></i><i></i></div>
+            </div>
             <header class="svt-set-head">
-                <div class="svt-set-pegman" aria-hidden="true"></div>
+                <div class="svt-set-pegman-slot" aria-hidden="true"><div class="svt-set-pegman"></div></div>
                 <div class="svt-set-titles">
                     <p>Google Street View Toolkit</p>
                     <h2 id="svt-set-title">Configuration</h2>
@@ -1265,18 +1367,21 @@ function showSettingsPopup() {
             <div class="svt-set-body">
                 <nav class="svt-set-nav" aria-label="Settings sections">
                     <label class="svt-set-find">${settingsIcon('search')}<input id="svt-set-find" type="search" placeholder="Find a setting"></label>
-                    <button type="button" class="is-active" data-section="general">${settingsIcon('general')}<span>General</span></button>
+                    <button type="button" class="is-active" data-section="core">${settingsIcon('core')}<span>Core</span></button>
+                    <button type="button" data-section="chronograph">${settingsIcon('chronograph')}<span>Chronograph</span></button>
+                    <button type="button" data-section="measure">${settingsIcon('measure')}<span>Measure</span></button>
+                    <button type="button" data-section="data">${settingsIcon('data')}<span>Data</span></button>
+                    <button type="button" data-section="animation">${settingsIcon('animation')}<span>Animation</span></button>
+                    <button type="button" data-section="overlay">${settingsIcon('visibility')}<span>Visibility</span></button>
+                    <button type="button" data-section="coverage">${settingsIcon('coverage')}<span>Map</span></button>
                     <button type="button" data-section="history">${settingsIcon('history')}<span>History</span></button>
                     <button type="button" data-section="integration">${settingsIcon('integration')}<span>Integration</span></button>
-                    <button type="button" data-section="overlay">${settingsIcon('overlay')}<span>Overlay</span></button>
-                    <button type="button" data-section="coverage">${settingsIcon('coverage')}<span>Coverage</span></button>
                     <button type="button" data-section="keybinds">${settingsIcon('keybinds')}<span>Keybinds</span></button>
-                    <button type="button" data-section="promotion">${settingsIcon('promotion')}<span>Promotion</span></button>
                     <button type="button" data-section="about">${settingsIcon('about')}<span>About</span></button>
                 </nav>
                 <div class="svt-set-main">
-                    <section class="svt-set-pane is-active" data-pane="general">
-                        <h3>${settingsIcon('general')}<span>General</span></h3>
+                    <section class="svt-set-pane" data-pane="chronograph">
+                        <h3>${settingsIcon('chronograph')}<span>Chronograph</span></h3>
                         <label>Date format<select id="svt-set-date">
                             <option value="0">Default (locale)</option>
                             <option value="1">yyyy-mm-dd</option>
@@ -1292,11 +1397,17 @@ function showSettingsPopup() {
                             <option value="2">12-hour (hh:mm:ss AM/PM)</option>
                         </select></label>
                         <label>Accuracy (seconds)<input id="svt-set-accuracy" type="number" min="1" max="60" step="1"></label>
+                    </section>
+                    <section class="svt-set-pane" data-pane="measure">
+                        <h3>${settingsIcon('measure')}<span>Measure</span></h3>
                         <label>Search radius (meters)<input id="svt-set-radius" type="number" min="5" max="200" step="1"></label>
                         <label>Length units<select id="svt-set-units">
                             <option value="METERS">Meters</option>
                             <option value="Imperial">Imperial</option>
                         </select></label>
+                    </section>
+                    <section class="svt-set-pane" data-pane="data">
+                        <h3>${settingsIcon('data')}<span>Data</span></h3>
                         <label>History max locations<input id="svt-set-hist-max" type="number" min="10" max="5000" step="1"></label>
                         <label>History max age<select id="svt-set-hist-age">
                             <option value="0">Unlimited</option>
@@ -1306,6 +1417,21 @@ function showSettingsPopup() {
                             <option value="180">180 days</option>
                             <option value="365">365 days</option>
                         </select></label>
+                        <label>Copy metadata field<select id="svt-set-meta-field">
+                            <option value="coordinates">Coordinates (lat, lng)</option>
+                            <option value="panoId">Pano ID</option>
+                            <option value="countryCode">Country code</option>
+                            <option value="countryName">Country name</option>
+                            <option value="region">Region</option>
+                            <option value="locality">Locality</option>
+                            <option value="road">Road name</option>
+                            <option value="date">Date</option>
+                            <option value="altitude">Altitude</option>
+                            <option value="generation">Generation</option>
+                        </select></label>
+                    </section>
+                    <section class="svt-set-pane" data-pane="animation">
+                        <h3>${settingsIcon('animation')}<span>Animation</span></h3>
                         <label>Pegman rotate speed<select id="svt-set-peg-rotate">
                             <option value="0.5">0.5×</option>
                             <option value="1">1×</option>
@@ -1331,45 +1457,17 @@ function showSettingsPopup() {
                             <option value="2">2×</option>
                         </select></label>
                         <label class="svt-set-row">Keep snail position<span class="svt-set-switch"><input id="svt-set-snail-keep" type="checkbox"><i></i></span></label>
-                        <label>Copy metadata field<select id="svt-set-meta-field">
-                            <option value="coordinates">Coordinates (lat, lng)</option>
-                            <option value="panoId">Pano ID</option>
-                            <option value="countryCode">Country code</option>
-                            <option value="countryName">Country name</option>
-                            <option value="region">Region</option>
-                            <option value="locality">Locality</option>
-                            <option value="road">Road name</option>
-                            <option value="date">Date</option>
-                            <option value="altitude">Altitude</option>
-                            <option value="generation">Generation</option>
-                        </select></label>
-                    </section>
-                    ${historyPaneHtml()}
-                    <section class="svt-set-pane" data-pane="integration">
-                        <h3>${settingsIcon('integration')}<span>Integration</span></h3>
-                        <label>MapMaking API key<span class="svt-set-api-field"><input id="svt-set-api" type="password" autocomplete="off" placeholder="Enter your API key"><button type="button" class="svt-set-api-toggle" aria-label="Show API key" aria-pressed="false">${settingsIcon('eyeClosed')}</button></span></label>
-                        <label>Recent maps to show<input id="svt-set-recent" type="number" min="1" max="10" step="1"></label>
-                        <label class="svt-set-row">Full update types check<span class="svt-set-switch"><input id="svt-set-fullcheck" type="checkbox"><i></i></span></label>
-                        <label>Nearby update check<select id="svt-set-nearby">
-                            <option value="0">Disabled</option>
-                            <option value="5">Up to 5 km</option>
-                            <option value="10">Up to 10 km</option>
-                            <option value="15">Up to 15 km</option>
-                            <option value="20">Up to 20 km</option>
-                            <option value="40">Up to 40 km</option>
-                            <option value="50">Up to 50 km</option>
-                            <option value="100">Up to 100 km</option>
-                        </select></label>
-                        <label class="svt-set-row">Fallback to OSM address<span class="svt-set-switch"><input id="svt-set-osm" type="checkbox"><i></i></span></label>
                     </section>
                     <section class="svt-set-pane" data-pane="overlay">
-                        <h3>${settingsIcon('overlay')}<span>Street View overlay</span></h3>
+                        <h3>${settingsIcon('visibility')}<span>Street View overlay</span></h3>
                         <label class="svt-set-row">Road name labels<span class="svt-set-switch"><input id="svt-set-labels" type="checkbox"><i></i></span></label>
                         <label class="svt-set-row">3D road name labels<span class="svt-set-switch"><input id="svt-set-labels-3d" type="checkbox"><i></i></span></label>
                         <label class="svt-set-row">Points of interest<span class="svt-set-switch"><input id="svt-set-poi" type="checkbox"><i></i></span></label>
+                        <label class="svt-set-row">Ground arrow<span class="svt-set-switch"><input id="svt-set-ground-arrow" type="checkbox"><i></i></span></label>
+                        <label class="svt-set-row">Ground cross<span class="svt-set-switch"><input id="svt-set-ground-cross" type="checkbox"><i></i></span></label>
                     </section>
                     <section class="svt-set-pane" data-pane="coverage">
-                        <h3>${settingsIcon('coverage')}<span>Imagery coverage</span></h3>
+                        <h3>${settingsIcon('coverage')}<span>Map overlay</span></h3>
                         <label class="svt-set-row">Unofficial coverage<span class="svt-set-switch"><input id="svt-set-unofficial" type="checkbox"><i></i></span></label>
                         <label>Coverage preference<select id="svt-set-coverage">
                             <option value="0">Default</option>
@@ -1389,6 +1487,40 @@ function showSettingsPopup() {
                         </select></label>
                         <label>Pegman<select id="svt-set-pegman"></select></label>
                     </section>
+                    <section class="svt-set-pane is-active" data-pane="core">
+                        <h3>${settingsIcon('core')}<span>Core</span></h3>
+                        <p class="svt-set-core-note">Turn off services that wrap map workers, poll every panorama, or keep extra viewers alive. Changes apply after Save.</p>
+                        <label class="svt-set-row">Coverage line filter<span class="svt-set-switch"><input id="svt-set-core-filter" type="checkbox"><i></i></span></label>
+                        <label class="svt-set-row">Coverage line style customizer<span class="svt-set-switch"><input id="svt-set-core-style" type="checkbox"><i></i></span></label>
+                        <label class="svt-set-row">Auto history<span class="svt-set-switch"><input id="svt-set-core-history" type="checkbox"><i></i></span></label>
+                        <label class="svt-set-row">Realtime exact time<span class="svt-set-switch"><input id="svt-set-core-realtime" type="checkbox"><i></i></span></label>
+                        <label class="svt-set-row">Minimap zoom unlock<span class="svt-set-switch"><input id="svt-set-core-minimap-zoom" type="checkbox"><i></i></span></label>
+                        <label class="svt-set-row">Minimap coverage tiles<span class="svt-set-switch"><input id="svt-set-core-minimap-cov" type="checkbox"><i></i></span></label>
+                        <label class="svt-set-row">Minimap measure<span class="svt-set-switch"><input id="svt-set-core-measure" type="checkbox"><i></i></span></label>
+                        <label class="svt-set-row">Pegman style replacement<span class="svt-set-switch"><input id="svt-set-core-pegman" type="checkbox"><i></i></span></label>
+                        <label class="svt-set-row">Street View overlay hooks<span class="svt-set-switch"><input id="svt-set-core-overlay" type="checkbox"><i></i></span></label>
+                        <label class="svt-set-row">History compare<span class="svt-set-switch"><input id="svt-set-core-compare" type="checkbox"><i></i></span></label>
+                        <label class="svt-set-row">Altitude and generation<span class="svt-set-switch"><input id="svt-set-core-altitude" type="checkbox"><i></i></span></label>
+                        <label class="svt-set-row">MMA map prefetch<span class="svt-set-switch"><input id="svt-set-core-mma" type="checkbox"><i></i></span></label>
+                    </section>
+                    ${historyPaneHtml()}
+                    <section class="svt-set-pane" data-pane="integration">
+                        <h3>${settingsIcon('integration')}<span>Integration</span></h3>
+                        <label>MapMaking API key<span class="svt-set-api-field"><input id="svt-set-api" type="password" autocomplete="off" placeholder="Enter your API key"><button type="button" class="svt-set-api-toggle" aria-label="Show API key" aria-pressed="false">${settingsIcon('eyeClosed')}</button></span></label>
+                        <label>Recent maps to show<input id="svt-set-recent" type="number" min="1" max="10" step="1"></label>
+                        <label class="svt-set-row">Full update types check<span class="svt-set-switch"><input id="svt-set-fullcheck" type="checkbox"><i></i></span></label>
+                        <label>Nearby update check<select id="svt-set-nearby">
+                            <option value="0">Disabled</option>
+                            <option value="5">Up to 5 km</option>
+                            <option value="10">Up to 10 km</option>
+                            <option value="15">Up to 15 km</option>
+                            <option value="20">Up to 20 km</option>
+                            <option value="40">Up to 40 km</option>
+                            <option value="50">Up to 50 km</option>
+                            <option value="100">Up to 100 km</option>
+                        </select></label>
+                        <label class="svt-set-row">Fallback to OSM address<span class="svt-set-switch"><input id="svt-set-osm" type="checkbox"><i></i></span></label>
+                    </section>
                     <section class="svt-set-pane" data-pane="keybinds">
                         <h3>${settingsIcon('keybinds')}<span>Keybinds</span></h3>
                         ${KEYBIND_ACTIONS.map((action) => `
@@ -1398,22 +1530,6 @@ function showSettingsPopup() {
                                 <span class="svt-set-switch"><input id="svt-set-bind-${action.id}" type="checkbox"><i></i></span>
                             </span>
                         </label>`).join('')}
-                    </section>
-                    <section class="svt-set-pane" data-pane="promotion">
-                        <h3>${settingsIcon('promotion')}<span>Useful tools &amp; sites</span></h3>
-                        ${[
-                            ['https://github.com/Saka1zum1/mma','https://raw.githubusercontent.com/Saka1zum1/mma/master/app/src-tauri/icons/32x32.png','Local Map Making App','A local-first desktop alternative to map-making.app.'],
-                            ['https://various-map-gen.vercel.app/','https://various-map-gen.vercel.app/favicon.ico','Various Map Generator','GeoGuessr map generator. Supports almost every mainstream Street View provider.'],
-                            ['https://vs-update-map.netlify.app/','https://vs-update-map.netlify.app/favicon.ico','VirtualStreets Updates Map','Interactive map tracking Google Street View updates, car spottings, and peak locations.'],
-                            ['https://greasyfork.org/en/scripts/563091-geoguessr-better-breakdown','https://www.geoguessr.com/favicon.ico','GeoGuessr Better Breakdown','Built-in Street View window to see where you guessed versus the correct location, with a richer round breakdown on GeoGuessr.'],
-                            ['https://greasyfork.org/en/scripts/502985-geoguessr-custom-maps','https://www.openstreetmap.org/favicon.ico','GeoGuessr Custom Maps','Switch basemaps and overlays in GeoGuessr with hotkeys—Google coverage and labels, OSM, Bing, Yandex, Petal, Carto, and more.'],
-                            ['https://greasyfork.org/en/scripts/574850-baidu-streetview-enhancer-panorama-downloader','https://map.baidu.com/favicon.ico','Baidu StreetView Enhancer','Enhanced Baidu map Street View on map.baidu.com—copy short links and download full panoramas.'],
-                            ['https://greasyfork.org/en/scripts/577797-yandex-streetview-helper-panorama-downloader','https://yandex.com/favicon.ico','Yandex StreetView Helper','Enhanced Yandex Maps panoramas—hotkey short-link copy and high-resolution panorama download.']
-                        ].map(([url, logo, title, desc]) => `
-                        <article class="svt-set-promo-card">
-                            <div class="svt-set-promo-head"><img src="${logo}" alt="" width="24" height="24"><a href="${url}" target="_blank" rel="noopener noreferrer">${title}</a></div>
-                            <p>${desc}</p>
-                        </article>`).join('')}
                     </section>
                     <section class="svt-set-pane" data-pane="about">
                         <h3>${settingsIcon('about')}<span>About</span></h3>
@@ -1436,6 +1552,20 @@ function showSettingsPopup() {
                             </div>
                             <div class="svt-set-about-footer">Made for the Virtual Streets community</div>
                         </article>
+                        <h3>${settingsIcon('tools')}<span>Useful tools &amp; sites</span></h3>
+                        ${[
+                            ['https://github.com/Saka1zum1/mma','https://raw.githubusercontent.com/Saka1zum1/mma/master/app/src-tauri/icons/32x32.png','Local Map Making App','A local-first desktop alternative to map-making.app.'],
+                            ['https://various-map-gen.vercel.app/','https://various-map-gen.vercel.app/favicon.ico','Various Map Generator','GeoGuessr map generator. Supports almost every mainstream Street View provider.'],
+                            ['https://vs-update-map.netlify.app/','https://vs-update-map.netlify.app/favicon.ico','VirtualStreets Updates Map','Interactive map tracking Google Street View updates, car spottings, and peak locations.'],
+                            ['https://greasyfork.org/en/scripts/563091-geoguessr-better-breakdown','https://www.geoguessr.com/favicon.ico','GeoGuessr Better Breakdown','Built-in Street View window to see where you guessed versus the correct location, with a richer round breakdown on GeoGuessr.'],
+                            ['https://greasyfork.org/en/scripts/502985-geoguessr-custom-maps','https://www.openstreetmap.org/favicon.ico','GeoGuessr Custom Maps','Switch basemaps and overlays in GeoGuessr with hotkeys—Google coverage and labels, OSM, Bing, Yandex, Petal, Carto, and more.'],
+                            ['https://greasyfork.org/en/scripts/574850-baidu-streetview-enhancer-panorama-downloader','https://map.baidu.com/favicon.ico','Baidu StreetView Enhancer','Enhanced Baidu map Street View on map.baidu.com—copy short links and download full panoramas.'],
+                            ['https://greasyfork.org/en/scripts/577797-yandex-streetview-helper-panorama-downloader','https://yandex.com/favicon.ico','Yandex StreetView Helper','Enhanced Yandex Maps panoramas—hotkey short-link copy and high-resolution panorama download.']
+                        ].map(([url, logo, title, desc]) => `
+                        <article class="svt-set-promo-card">
+                            <div class="svt-set-promo-head"><img src="${logo}" alt="" width="24" height="24"><a href="${url}" target="_blank" rel="noopener noreferrer">${title}</a></div>
+                            <p>${desc}</p>
+                        </article>`).join('')}
                     </section>
                 </div>
             </div>
@@ -1496,9 +1626,7 @@ function showSettingsPopup() {
         }
         const nav = e.target.closest('[data-section]');
         if (nav) {
-            root.querySelectorAll('[data-section]').forEach((btn) => btn.classList.toggle('is-active', btn === nav));
-            root.querySelectorAll('[data-pane]').forEach((pane) => pane.classList.toggle('is-active', pane.dataset.pane === nav.dataset.section));
-            if (nav.dataset.section === 'history') renderHistoryList(root);
+            activateSettingsSection(root, nav.dataset.section);
             return;
         }
         const act = e.target.closest('[data-act]')?.dataset.act;
@@ -1516,7 +1644,13 @@ function showSettingsPopup() {
             scheduleMinimapMeasureRedraw();
             root.classList.add('is-saved');
             root.querySelector('.svt-set-status span').textContent = 'Configuration saved';
-            setTimeout(closeSettingsPanel, 720);
+            const shell = root.querySelector('.svt-set-shell');
+            const onSavedAnim = (e) => {
+                if (e.target !== shell || e.animationName !== 'svt-set-commit') return;
+                root.classList.remove('is-saved');
+                shell.removeEventListener('animationend', onSavedAnim);
+            };
+            shell?.addEventListener('animationend', onSavedAnim);
         } else if (act === 'reset') {
             restoreSettingsSection(root);
         } else if (e.target.closest('[data-reset-field]')) {
@@ -1526,10 +1660,14 @@ function showSettingsPopup() {
 }
 
 const SETTINGS_SECTION_FIELDS = {
-    general: ['svt-set-date', 'svt-set-time', 'svt-set-accuracy', 'svt-set-radius', 'svt-set-units', 'svt-set-hist-max', 'svt-set-hist-age', 'svt-set-peg-rotate', 'svt-set-peg-dangle', 'svt-set-peg-drop', 'svt-set-snail-speed', 'svt-set-snail-keep', 'svt-set-meta-field'],
-    integration: ['svt-set-api', 'svt-set-recent', 'svt-set-fullcheck', 'svt-set-nearby', 'svt-set-osm'],
-    overlay: ['svt-set-labels', 'svt-set-labels-3d', 'svt-set-poi'],
+    chronograph: ['svt-set-date', 'svt-set-time', 'svt-set-accuracy'],
+    measure: ['svt-set-radius', 'svt-set-units'],
+    data: ['svt-set-hist-max', 'svt-set-hist-age', 'svt-set-meta-field'],
+    animation: ['svt-set-peg-rotate', 'svt-set-peg-dangle', 'svt-set-peg-drop', 'svt-set-snail-speed', 'svt-set-snail-keep'],
+    overlay: ['svt-set-labels', 'svt-set-labels-3d', 'svt-set-poi', 'svt-set-ground-arrow', 'svt-set-ground-cross'],
     coverage: ['svt-set-unofficial', 'svt-set-coverage', 'svt-set-filter', 'svt-set-pegman'],
+    core: ['svt-set-core-filter', 'svt-set-core-style', 'svt-set-core-history', 'svt-set-core-realtime', 'svt-set-core-minimap-zoom', 'svt-set-core-minimap-cov', 'svt-set-core-measure', 'svt-set-core-pegman', 'svt-set-core-overlay', 'svt-set-core-compare', 'svt-set-core-altitude', 'svt-set-core-mma'],
+    integration: ['svt-set-api', 'svt-set-recent', 'svt-set-fullcheck', 'svt-set-nearby', 'svt-set-osm'],
 };
 
 function settingsFieldValue(el) {
@@ -1608,10 +1746,24 @@ function restoreSettingsSection(root) {
             ROAD_NAME_LABELS_VISIBILITY: DEFAULT_CONFIG.ROAD_NAME_LABELS_VISIBILITY,
             ROAD_NAME_LABELS_3D_VISIBILITY: DEFAULT_CONFIG.ROAD_NAME_LABELS_3D_VISIBILITY,
             POI_VISIBILITY: DEFAULT_CONFIG.POI_VISIBILITY,
+            GROUND_ARROW_VISIBILITY: DEFAULT_CONFIG.GROUND_ARROW_VISIBILITY,
+            GROUND_CROSS_VISIBILITY: DEFAULT_CONFIG.GROUND_CROSS_VISIBILITY,
             UNOFFICIAL_COVERAGE: DEFAULT_CONFIG.UNOFFICIAL_COVERAGE,
             COVERAGE_PREFERENCE: DEFAULT_CONFIG.COVERAGE_PREFERENCE,
             COVERAGE_STYLE: { ...CONFIG.COVERAGE_STYLE, filter: DEFAULT_CONFIG.COVERAGE_STYLE.filter },
             PEGMAN_STYLE: DEFAULT_CONFIG.PEGMAN_STYLE,
+            CORE_COVERAGE_FILTER: DEFAULT_CONFIG.CORE_COVERAGE_FILTER,
+            CORE_COVERAGE_STYLE: DEFAULT_CONFIG.CORE_COVERAGE_STYLE,
+            CORE_AUTO_HISTORY: DEFAULT_CONFIG.CORE_AUTO_HISTORY,
+            CORE_REALTIME_EXACT_TIME: DEFAULT_CONFIG.CORE_REALTIME_EXACT_TIME,
+            CORE_MINIMAP_ZOOM: DEFAULT_CONFIG.CORE_MINIMAP_ZOOM,
+            CORE_MINIMAP_COVERAGE: DEFAULT_CONFIG.CORE_MINIMAP_COVERAGE,
+            CORE_MINIMAP_MEASURE: DEFAULT_CONFIG.CORE_MINIMAP_MEASURE,
+            CORE_PEGMAN_STYLE: DEFAULT_CONFIG.CORE_PEGMAN_STYLE,
+            CORE_STREETVIEW_OVERLAY: DEFAULT_CONFIG.CORE_STREETVIEW_OVERLAY,
+            CORE_COMPARE: DEFAULT_CONFIG.CORE_COMPARE,
+            CORE_ALTITUDE: DEFAULT_CONFIG.CORE_ALTITUDE,
+            CORE_MMA_PREFETCH: DEFAULT_CONFIG.CORE_MMA_PREFETCH,
         };
         fillSettingsForm(root, { ...CONFIG, ...current, ...pickSectionDefaults(section, defaults) });
         root.querySelectorAll('select').forEach((select) => select.dispatchEvent(new Event('change', { bubbles: true })));
@@ -1621,25 +1773,37 @@ function restoreSettingsSection(root) {
     root.querySelector('.svt-set-error').textContent = '';
     root.querySelector('.svt-set-status span').textContent = 'Section defaults restored';
     root.__svtSyncFieldReset?.();
-    if (section === 'coverage') startSettingsPegman(root);
+    if (section === 'animation' || section === 'coverage') startSettingsPegman(root);
 }
 
 function pickSectionDefaults(section, defaults) {
-    if (section === 'general') {
+    if (section === 'chronograph') {
         return {
-            DATE_FORMAT: defaults.DATE_FORMAT, TIME_FORMAT: defaults.TIME_FORMAT, ACCURACY: defaults.ACCURACY,
-            SEARCH_RADIUS: defaults.SEARCH_RADIUS, LENGTH_UNITS: defaults.LENGTH_UNITS,
-            HISTORY_MAX: defaults.HISTORY_MAX, HISTORY_MAX_AGE_DAYS: defaults.HISTORY_MAX_AGE_DAYS,
-            PEGMAN_ROTATE_SPEED: defaults.PEGMAN_ROTATE_SPEED, PEGMAN_DANGLE_SPEED: defaults.PEGMAN_DANGLE_SPEED,
-            PEGMAN_DROP_SPEED: defaults.PEGMAN_DROP_SPEED, SNAIL_SPEED: defaults.SNAIL_SPEED,
-            SNAIL_KEEP_POSITION: defaults.SNAIL_KEEP_POSITION,
+            DATE_FORMAT: defaults.DATE_FORMAT,
+            TIME_FORMAT: defaults.TIME_FORMAT,
+            ACCURACY: defaults.ACCURACY,
+        };
+    }
+    if (section === 'measure') {
+        return {
+            SEARCH_RADIUS: defaults.SEARCH_RADIUS,
+            LENGTH_UNITS: defaults.LENGTH_UNITS,
+        };
+    }
+    if (section === 'data') {
+        return {
+            HISTORY_MAX: defaults.HISTORY_MAX,
+            HISTORY_MAX_AGE_DAYS: defaults.HISTORY_MAX_AGE_DAYS,
             COPY_META_FIELD: DEFAULT_CONFIG.COPY_META_FIELD,
         };
     }
-    if (section === 'integration') {
+    if (section === 'animation') {
         return {
-            MAP_MAKING_API_KEY: defaults.MAP_MAKING_API_KEY, NUMBER_OF_RECENT_MAPS: defaults.NUMBER_OF_RECENT_MAPS,
-            FULL_CHECK: defaults.FULL_CHECK, NEARBY_CHECK: defaults.NEARBY_CHECK, OSM_ADDRESS: defaults.OSM_ADDRESS,
+            PEGMAN_ROTATE_SPEED: defaults.PEGMAN_ROTATE_SPEED,
+            PEGMAN_DANGLE_SPEED: defaults.PEGMAN_DANGLE_SPEED,
+            PEGMAN_DROP_SPEED: defaults.PEGMAN_DROP_SPEED,
+            SNAIL_SPEED: defaults.SNAIL_SPEED,
+            SNAIL_KEEP_POSITION: defaults.SNAIL_KEEP_POSITION,
         };
     }
     if (section === 'overlay') {
@@ -1647,6 +1811,8 @@ function pickSectionDefaults(section, defaults) {
             ROAD_NAME_LABELS_VISIBILITY: defaults.ROAD_NAME_LABELS_VISIBILITY,
             ROAD_NAME_LABELS_3D_VISIBILITY: defaults.ROAD_NAME_LABELS_3D_VISIBILITY,
             POI_VISIBILITY: defaults.POI_VISIBILITY,
+            GROUND_ARROW_VISIBILITY: defaults.GROUND_ARROW_VISIBILITY,
+            GROUND_CROSS_VISIBILITY: defaults.GROUND_CROSS_VISIBILITY,
         };
     }
     if (section === 'coverage') {
@@ -1657,7 +1823,48 @@ function pickSectionDefaults(section, defaults) {
             PEGMAN_STYLE: defaults.PEGMAN_STYLE,
         };
     }
+    if (section === 'core') {
+        return {
+            CORE_COVERAGE_FILTER: defaults.CORE_COVERAGE_FILTER,
+            CORE_COVERAGE_STYLE: defaults.CORE_COVERAGE_STYLE,
+            CORE_AUTO_HISTORY: defaults.CORE_AUTO_HISTORY,
+            CORE_REALTIME_EXACT_TIME: defaults.CORE_REALTIME_EXACT_TIME,
+            CORE_MINIMAP_ZOOM: defaults.CORE_MINIMAP_ZOOM,
+            CORE_MINIMAP_COVERAGE: defaults.CORE_MINIMAP_COVERAGE,
+            CORE_MINIMAP_MEASURE: defaults.CORE_MINIMAP_MEASURE,
+            CORE_PEGMAN_STYLE: defaults.CORE_PEGMAN_STYLE,
+            CORE_STREETVIEW_OVERLAY: defaults.CORE_STREETVIEW_OVERLAY,
+            CORE_COMPARE: defaults.CORE_COMPARE,
+            CORE_ALTITUDE: defaults.CORE_ALTITUDE,
+            CORE_MMA_PREFETCH: defaults.CORE_MMA_PREFETCH,
+        };
+    }
+    if (section === 'integration') {
+        return {
+            MAP_MAKING_API_KEY: defaults.MAP_MAKING_API_KEY, NUMBER_OF_RECENT_MAPS: defaults.NUMBER_OF_RECENT_MAPS,
+            FULL_CHECK: defaults.FULL_CHECK, NEARBY_CHECK: defaults.NEARBY_CHECK, OSM_ADDRESS: defaults.OSM_ADDRESS,
+        };
+    }
     return {};
+}
+
+function settingsFindSection(root, q) {
+    if (!q) return null;
+    for (const btn of root.querySelectorAll('[data-section]')) {
+        const section = btn.dataset.section;
+        const navLabel = (btn.querySelector('span')?.textContent || '').trim().toLowerCase();
+        const pane = root.querySelector('[data-pane="' + section + '"]');
+        const paneLabel = (pane?.querySelector('h3 span')?.textContent || '').trim().toLowerCase();
+        const names = [section, navLabel, paneLabel].filter(Boolean);
+        if (names.some((name) => name === q || name.includes(q))) return section;
+    }
+    return null;
+}
+
+function activateSettingsSection(root, section) {
+    root.querySelectorAll('[data-section]').forEach((btn) => btn.classList.toggle('is-active', btn.dataset.section === section));
+    root.querySelectorAll('[data-pane]').forEach((pane) => pane.classList.toggle('is-active', pane.dataset.pane === section));
+    if (section === 'history') renderHistoryList(root);
 }
 
 function bindSettingsFind(root) {
@@ -1665,7 +1872,16 @@ function bindSettingsFind(root) {
     if (!input) return;
     input.addEventListener('input', () => {
         const q = input.value.trim().toLowerCase();
-        root.querySelectorAll('.svt-set-pane label, .svt-set-pane h3, .svt-set-bindrow').forEach((node) => {
+        const sectionHit = settingsFindSection(root, q);
+        if (sectionHit) {
+            activateSettingsSection(root, sectionHit);
+            const pane = root.querySelector('[data-pane="' + sectionHit + '"]');
+            pane?.querySelectorAll('label, h3, h4, .svt-set-bindrow, .svt-set-about-card, .svt-set-promo-card').forEach((node) => {
+                node.classList.remove('is-miss');
+            });
+            return;
+        }
+        root.querySelectorAll('.svt-set-pane label, .svt-set-pane h3, .svt-set-pane h4, .svt-set-bindrow').forEach((node) => {
             node.classList.toggle('is-miss', !!q && !node.textContent.toLowerCase().includes(q));
         });
         if (!q) return;
@@ -1673,8 +1889,7 @@ function bindSettingsFind(root) {
             pane.textContent.toLowerCase().includes(q)
         );
         if (!hit) return;
-        root.querySelectorAll('[data-section]').forEach((btn) => btn.classList.toggle('is-active', btn.dataset.section === hit.dataset.pane));
-        root.querySelectorAll('[data-pane]').forEach((pane) => pane.classList.toggle('is-active', pane === hit));
+        activateSettingsSection(root, hit.dataset.pane);
         hit.querySelector('label:not(.is-miss)')?.scrollIntoView({ block: 'nearest' });
     });
 }
@@ -1749,11 +1964,33 @@ function enableSettingsResize(root) {
     };
 }
 
+const SVT_SNAIL_IMAGE_DEFAULT = 'https://cdn.discordapp.com/emojis/985679874909962331.webp';
+const SVT_SNAIL_IMAGE_SMALLCAM = 'https://cdn.discordapp.com/emojis/1586396255192485961.webp';
+const SVT_SNAIL_IMAGE_GEN4TREKKER = 'https://cdn.discordapp.com/emojis/1586397102882295850.webp';
+const SVT_SNAIL_IMAGE_BADCAM = 'https://cdn.discordapp.com/emojis/1586409600952049765.webp';
+const SVT_SNAIL_IMAGE_GEN3 = 'https://cdn.discordapp.com/emojis/776223996224077844.webp';
+
+function settingsSnailImageUrl(camera) {
+    if (camera === 'smallcam') return SVT_SNAIL_IMAGE_SMALLCAM;
+    if (camera === 'gen4trekker') return SVT_SNAIL_IMAGE_GEN4TREKKER;
+    if (camera === 'BadCam') return SVT_SNAIL_IMAGE_BADCAM;
+    if (camera === 'Gen3') return SVT_SNAIL_IMAGE_GEN3;
+    return SVT_SNAIL_IMAGE_DEFAULT;
+}
+
+function syncSettingsSnailImage(root) {
+    const img = root?.querySelector('.svt-set-snail img');
+    if (!img) return;
+    const camera = LOCATION && LOCATION.camera;
+    img.src = settingsSnailImageUrl(camera);
+}
+
 function startSettingsSnail(root) {
     const snail = root.querySelector('.svt-set-snail');
     const shell = root.querySelector('.svt-set-shell');
     if (!snail || !shell) return;
     root.__svtSnailCleanup?.();
+    syncSettingsSnailImage(root);
 
     // Shell-local coordinates follow a drag even when playback is paused.
     // Expand the corner radii too, keeping the image tangent to the outside.
@@ -1843,6 +2080,7 @@ function stopSettingsPegman(root) {
         cancelAnimationFrame(root.__svtPegmanRaf);
         root.__svtPegmanRaf = 0;
     }
+    root.classList.remove('is-pegman-live');
     root.querySelector('.svt-set-pegman')?.classList.remove('is-dropping');
     document.querySelectorAll('.svt-set-pegman-fly').forEach((node) => node.remove());
     root.__svtPegmanDragMove = null;
@@ -1857,6 +2095,17 @@ function settingsPegmanSkin(root) {
 function animSpeed(key) {
     const n = Number(CONFIG && CONFIG[key]);
     return Number.isFinite(n) && n > 0 ? n : 1;
+}
+
+function settingsPegmanIsV3(skin, action, url) {
+    if (url && /\/pegman_v2\//.test(url)) return false;
+    if (typeof pegmanSkinVersion === 'function' && pegmanSkinVersion(skin) === 'v2') return false;
+    if (url && /\/pegman_v3\//.test(url)) return true;
+    return typeof pegmanSkinVersion !== 'function' || pegmanSkinVersion(skin) === 'v3';
+}
+
+function settingsPegmanAnimScale(action, skin, url) {
+    return (action === 'dangling' || action === 'dropping') && settingsPegmanIsV3(skin, action, url) ? 1.5 : 1;
 }
 
 function settingsPegmanMetrics(action, skin, url) {
@@ -1926,21 +2175,23 @@ function startSettingsPegman(root) {
 
     const home = { fall: 16 };
     const setSheet = (action, url, metrics = settingsPegmanMetrics(action, skin, url)) => {
-        const scale = Math.min(box / metrics.fw, box / metrics.fh);
+        const scale = Math.min(box / metrics.fw, box / metrics.fh) * settingsPegmanAnimScale(action, skin, url);
         const w = Math.round(metrics.fw * scale);
         const h = Math.round(metrics.fh * scale);
-        el.style.width = box + 'px';
-        el.style.height = box + 'px';
-        el.style.left = '';
-        el.style.bottom = '';
+        const cellW = Math.max(box, w);
+        const cellH = Math.max(box, h);
+        const offX = Math.round((cellW - w) / 2);
+        const offY = Math.round((cellH - h) / 2);
+        el.style.width = cellW + 'px';
+        el.style.height = cellH + 'px';
         el.style.backgroundImage = 'url("' + url + '")';
         el.style.backgroundRepeat = 'no-repeat';
         el.style.backgroundSize = w + 'px ' + (h * metrics.frames) + 'px';
-        el.style.backgroundPositionX = Math.round((box - w) / 2) + 'px';
         el.dataset.action = action;
         return (frame, lift = 0) => {
-            el.style.backgroundPosition = Math.round((box - w) / 2) + 'px ' + (-frame * h) + 'px';
-            el.style.transform = lift ? 'translateY(' + (-lift) + 'px)' : 'none';
+            el.style.backgroundPosition = offX + 'px ' + (offY - frame * h) + 'px';
+            const liftY = lift ? -lift : 0;
+            el.style.transform = liftY ? `translate(-50%, calc(-50% + ${liftY}px))` : 'translate(-50%, -50%)';
         };
     };
 
@@ -1964,6 +2215,7 @@ function startSettingsPegman(root) {
 
     root.__svtPegmanDragStart = () => {
         stopSettingsPegman(root);
+        root.classList.add('is-pegman-live');
         const seq = root.__svtPegmanToken;
         let currentFrame;
         let paint;
@@ -1980,32 +2232,38 @@ function startSettingsPegman(root) {
     };
     root.__svtPegmanDragEnd = () => {
         stopSettingsPegman(root);
+        root.classList.add('is-pegman-live');
         const seq = root.__svtPegmanToken;
         probePegmanAsset(skin, 'dropping', url => {
             if (!root.isConnected || root.__svtPegmanToken !== seq) return;
             const metrics = settingsPegmanMetrics('dropping', skin, url);
-            const scale = Math.min(box / metrics.fw, box / metrics.fh);
+            const scale = Math.min(box / metrics.fw, box / metrics.fh) * settingsPegmanAnimScale('dropping', skin, url);
             const w = Math.round(metrics.fw * scale);
             const h = Math.round(metrics.fh * scale);
             const start = el.getBoundingClientRect();
+            el.style.width = box + 'px';
+            el.style.height = box + 'px';
+            el.style.transform = 'translate(-50%, -50%)';
+            el.classList.add('is-dropping');
             const flyer = document.createElement('div');
             flyer.className = 'svt-set-pegman svt-set-pegman-fly';
             flyer.dataset.action = 'dropping';
             flyer.style.width = w + 'px';
             flyer.style.height = h + 'px';
-            flyer.style.left = start.left + (start.width - w) / 2 + 'px';
-            flyer.style.top = start.top + 'px';
+            const flyLeft = start.left + (start.width - w) / 2;
+            const flyTop = start.top + (start.height - h) / 2;
+            flyer.style.left = flyLeft + 'px';
+            flyer.style.top = flyTop + 'px';
             flyer.style.backgroundImage = 'url("' + url + '")';
             flyer.style.backgroundRepeat = 'no-repeat';
             flyer.style.backgroundSize = w + 'px ' + (h * metrics.frames) + 'px';
             document.body.appendChild(flyer);
-            el.classList.add('is-dropping');
             const paint = (frame) => {
                 flyer.style.backgroundPosition = '0 ' + (-frame * h) + 'px';
             };
             const speed = animSpeed('PEGMAN_DROP_SPEED');
-            const fallDist = Math.max(24, window.innerHeight - start.top);
-            const returnDist = start.top + h;
+            const fallDist = Math.max(24, window.innerHeight - flyTop);
+            const returnDist = flyTop + h;
             const fallMs = Math.max(220, (280 + fallDist * 1.15) / speed);
             const returnMs = Math.max(220, (280 + returnDist * 1.15) / speed);
             const frames = PEGMAN_V3_LAYOUT.dropping.frames;
@@ -2019,7 +2277,7 @@ function startSettingsPegman(root) {
                 if (elapsed < fallMs) {
                     const t = elapsed / fallMs;
                     paint(Math.min(frames - 1, Math.floor(t * frames)));
-                    flyer.style.top = (start.top + fallDist * t * t) + 'px';
+                    flyer.style.top = (flyTop + fallDist * t * t) + 'px';
                     root.__svtPegmanRaf = requestAnimationFrame(tick);
                     return;
                 }
@@ -2265,6 +2523,8 @@ function historyRowHtml(rec, kind) {
            <button type="button" data-hist-row="delete" title="Delete">${historyIcon('trash')}</button>`
         : `<button type="button" data-hist-row="enter" title="Enter">${historyIcon('enter')}</button>
            <button type="button" data-hist-row="copy" title="Copy short link">${historyIcon('copy')}</button>
+           <button type="button" data-hist-row="upload" title="Upload to Map Making">${historyIcon('upload')}</button>
+           <button type="button" data-hist-row="download" title="Download panorama">${historyIcon('download')}</button>
            <button type="button" data-hist-row="bookmark" class="svt-hist-star${starOn}" title="Bookmark">${historyIcon('star')}</button>
            <button type="button" data-hist-row="delete" title="Delete">${historyIcon('trash')}</button>`;
     return `<article class="svt-hist-row" data-id="${rec.id}">
@@ -2521,6 +2781,7 @@ async function mmaFetch(url, options = {}) {
 }
 
 function prefetchMmaMaps() {
+    if (typeof coreServiceOn === 'function' && !coreServiceOn('CORE_MMA_PREFETCH')) return;
     const key = CONFIG && CONFIG.MAP_MAKING_API_KEY;
     if (!key || key === 'PASTE_YOUR_KEY_HERE' || MAP_LIST) return;
     getMaps().then((maps) => { MAP_LIST = maps; }).catch(() => {});
@@ -2911,6 +3172,7 @@ function parseMeta(data) {
         if(['IN','PR', 'CY', 'MK', 'XK', 'ME', 'AL', 'IM', 'GI'].includes(country))camera='smallcam'
         else if (['NA', 'PA' , 'OM', 'QA', 'EC', 'IS', 'FO', 'CR', 'SN', 'NG'].includes(country))camera='gen4trekker'
     }
+    else camera = generation;
     let isNewRoad= !history ? 'newroad' : false
     const tagEntries = [
         ["formattedDate", formattedDate],
@@ -2952,6 +3214,7 @@ function parseMeta(data) {
         road,
         worldsize,
         generation,
+        camera,
         links,
         history,
         originHeading,
@@ -3005,6 +3268,8 @@ async function getLOCATION(result){
     const metaData = await fetchGooglePanorama('GetMetadata', result.panoId);
     if(metaData && metaData[1]?.[0]?.length == 22 || metaData[1]?.[0]?.length == 20) {
         LOCATION = parseMeta(metaData);
+        const panel = document.getElementById('svt-settings');
+        if (panel) syncSettingsSnailImage(panel);
         return metaData;
     }
 }
@@ -3417,47 +3682,8 @@ function addButtons(symbol, position) {
     if (!detectButton) {
         detectButton = createButton("detect-button");
         addButtonHoverEffect(detectButton, svg_Url, svgUrl);
-        detectButton.addEventListener("click",async function() {
-            const dateSpan = TITLECARD_DATE_SELECTORS
-            .map(selector => document.querySelector(selector))
-            .find(el => el !== null);
-
-            if (dateSpan){
-                dateSpan.innerHTML='loading...'
-            }
-
-            try {
-                if (!LOCATION.year || !LOCATION.month) {
-                    console.error('Failed to get metadata');
-                    return;
-                }
-
-                capturePano=LOCATION.panoId;
-
-                const timeRange = monthToTimestamp([LOCATION.year, LOCATION.month]);
-                if (!timeRange) {
-                    console.error('Failed to convert panoDate to timestamp');
-                    return;
-                }
-
-                const captureTime = await binarySearch({lat: LOCATION.lat, lng: LOCATION.lng}, timeRange.startDate, timeRange.endDate);
-                if (!captureTime) {
-                    console.error('Failed to get capture time');
-                    return;
-                }
-                const localTime=await getLocal([LOCATION.lat,LOCATION.lng],captureTime)
-
-                if(!localTime){
-                    console.error('Failed to get exact time');
-                }
-                formattedTime=formatTimestamp(localTime)
-                if(dateSpan){
-                    dateSpan.textContent = formattedTime;
-                }
-
-            } catch (error) {
-                console.error(error);
-            }
+        detectButton.addEventListener("click", async function() {
+            await fetchExactCaptureTime();
         })
     }
 
@@ -3557,7 +3783,40 @@ function observePositionChanges() {
     observer.observe(document.body, { childList: true, subtree: true });
 }
 
+async function fetchExactCaptureTime() {
+    const dateSpan = TITLECARD_DATE_SELECTORS
+        .map(selector => document.querySelector(selector))
+        .find(el => el !== null);
+    if (dateSpan) dateSpan.innerHTML = 'loading...';
+    try {
+        if (!LOCATION || !LOCATION.year || !LOCATION.month) {
+            console.error('Failed to get metadata');
+            return null;
+        }
+        capturePano = LOCATION.panoId;
+        const timeRange = monthToTimestamp([LOCATION.year, LOCATION.month]);
+        if (!timeRange) {
+            console.error('Failed to convert panoDate to timestamp');
+            return null;
+        }
+        const captureTime = await binarySearch({lat: LOCATION.lat, lng: LOCATION.lng}, timeRange.startDate, timeRange.endDate);
+        if (!captureTime) {
+            console.error('Failed to get capture time');
+            return null;
+        }
+        const localTime = await getLocal([LOCATION.lat, LOCATION.lng], captureTime);
+        if (!localTime) console.error('Failed to get exact time');
+        formattedTime = formatTimestamp(localTime);
+        if (dateSpan) dateSpan.textContent = formattedTime;
+        return formattedTime;
+    } catch (error) {
+        console.error(error);
+        return null;
+    }
+}
+
 async function updateAltitudeNGeneration(){
+    if (typeof coreServiceOn === 'function' && !coreServiceOn('CORE_ALTITUDE')) return;
     const logo = document.querySelector(TITLECARD_LOGO);
     const logoSpan = document.querySelector(TITLECARD_ALTITUDE);
     if(LOCATION.generation && logo && LOCATION.generation != 'ari') logo.style.backgroundImage=`url(${getGenerationIcon(LOCATION.generation)})`;
@@ -4009,6 +4268,7 @@ function installMinimapMinZoomBypass() {
         }
     }
     function shouldIntercept(url) {
+        if (typeof coreServiceOn === 'function' && !coreServiceOn('CORE_MINIMAP_ZOOM')) return false;
         if (!url.includes('/maps/_/js/') || url.startsWith('blob:')) return false;
         return url.includes('ed=1') || url.includes('maps.m.') || url.includes('maps.w.');
     }
@@ -4089,10 +4349,15 @@ function installMinimapMinZoomBypass() {
 // Native mapcore Street View Coverage Layer Customizer (sxforms + Pzb hook)
 // =========================================================================
 function getCoverageStyleConfig() {
-    return {
+    const cfg = {
         ...DEFAULT_COVERAGE_STYLE,
         ...(CONFIG && CONFIG.COVERAGE_STYLE ? CONFIG.COVERAGE_STYLE : {}),
     };
+    if (typeof coreServiceOn === 'function') {
+        if (!coreServiceOn('CORE_COVERAGE_STYLE')) cfg.enabled = false;
+        if (!coreServiceOn('CORE_COVERAGE_FILTER')) cfg.filter = 'all';
+    }
+    return cfg;
 }
 
 function saveCoverageStyleConfig(nextStyle) {
@@ -4765,16 +5030,28 @@ function injectPageScript(code) {
     return true;
 }
 
+function streetViewOverlayCoreOn() {
+    return typeof coreServiceOn !== 'function' || coreServiceOn('CORE_STREETVIEW_OVERLAY');
+}
+
 function roadNameLabelsHidden() {
-    return !!isHidden || !CONFIG.ROAD_NAME_LABELS_VISIBILITY;
+    return streetViewOverlayCoreOn() && (!!isHidden || !CONFIG.ROAD_NAME_LABELS_VISIBILITY);
 }
 
 function roadNameLabels3dHidden() {
-    return !!isHidden || !CONFIG.ROAD_NAME_LABELS_3D_VISIBILITY;
+    return streetViewOverlayCoreOn() && (!!isHidden || !CONFIG.ROAD_NAME_LABELS_3D_VISIBILITY);
 }
 
 function streetViewPoiHidden() {
-    return !CONFIG.POI_VISIBILITY;
+    return streetViewOverlayCoreOn() && !CONFIG.POI_VISIBILITY;
+}
+
+function groundArrowHidden() {
+    return streetViewOverlayCoreOn() && (!!isHidden || CONFIG.GROUND_ARROW_VISIBILITY === false);
+}
+
+function groundCrossHidden() {
+    return streetViewOverlayCoreOn() && (!!isHidden || CONFIG.GROUND_CROSS_VISIBILITY === false);
 }
 
 function isStreetViewAugmentationTileUrl(url) {
@@ -4934,6 +5211,8 @@ function installStereoRoadLabelHook() {
                         if (count === 1950 || count === 1962) return;
                         if (isStereoRoadArrowShadowDraw(this, count, arguments[2], arguments[3])) return;
                     }
+                    if (groundArrowHidden() && (count === 12 || count === 150)) return;
+                    if (groundCrossHidden() && count === 6) return;
                 } catch (e) {}
                 return orig.apply(this, arguments);
             };
@@ -5305,6 +5584,7 @@ function minimapTilePageHook() {
 }
 
 function installMinimapCoverageTileHook() {
+    if (typeof coreServiceOn === 'function' && !coreServiceOn('CORE_MINIMAP_COVERAGE')) return false;
     publishMinimapCoverageConfig();
     const page = typeof unsafeWindow !== 'undefined' ? unsafeWindow : window;
     if (page.__svtMinimapTileHooked === 6) return true;
@@ -5363,6 +5643,7 @@ function minimapStackUrls(url) {
 }
 
 function refreshMinimapCoverageTiles() {
+    if (typeof coreServiceOn === 'function' && !coreServiceOn('CORE_MINIMAP_COVERAGE')) return;
     installMinimapCoverageTileHook();
     document.querySelectorAll('img.svt-cov-labels').forEach((node) => {
         if (node.parentNode) node.parentNode.removeChild(node);
@@ -5426,11 +5707,17 @@ function updateCoverageBarState() {
     const bar = document.getElementById('svt-cov-bar');
     if (!bar) return;
     const cfg = getCoverageStyleConfig();
+    const filterOn = typeof coreServiceOn !== 'function' || coreServiceOn('CORE_COVERAGE_FILTER');
+    const styleOn = typeof coreServiceOn !== 'function' || coreServiceOn('CORE_COVERAGE_STYLE');
     bar.querySelectorAll('[data-svt-filter]').forEach(btn => {
+        btn.style.display = filterOn ? '' : 'none';
         btn.classList.toggle('is-active', btn.dataset.svtFilter === cfg.filter);
     });
     const styleBtn = bar.querySelector('[data-svt-style-btn]');
-    if (styleBtn) styleBtn.classList.toggle('is-on', !!cfg.enabled);
+    if (styleBtn) {
+        styleBtn.style.display = styleOn ? '' : 'none';
+        styleBtn.classList.toggle('is-on', !!cfg.enabled);
+    }
     updatePegmanBarThumb(bar);
 }
 
@@ -5928,6 +6215,10 @@ function pegmanOverrideCss(skin) {
 }
 
 function applyPegmanStyle() {
+    if (typeof coreServiceOn === 'function' && !coreServiceOn('CORE_PEGMAN_STYLE')) {
+        document.getElementById('svt-pegman-style')?.remove();
+        return;
+    }
     const skin = getPegmanStyle();
     let tag = document.getElementById('svt-pegman-style');
     if (skin === 'auto') {
@@ -6868,6 +7159,10 @@ function openMinimapClearMeasureMenu(clientX, clientY) {
 }
 
 function startMinimapDistanceMeasure(seedLatLng) {
+    if (typeof coreServiceOn === 'function' && !coreServiceOn('CORE_MINIMAP_MEASURE')) {
+        showToast('Measure disabled');
+        return false;
+    }
     ensureStreetViewMinimapExpanded();
     const host = getStreetViewMinimapHost();
     if (!host) {
@@ -9190,6 +9485,10 @@ function waitForTimelineThenActivate() {
 }
 
 function syncCompareSession() {
+    if (typeof coreServiceOn === 'function' && !coreServiceOn('CORE_COMPARE')) {
+        if (compareOn || compareSession) teardownCompareSession();
+        return;
+    }
     // Timeline thumbs remount when walking between panos. Never tear down an active
     // compare just because button.aLPB6c briefly disappears.
     if (timelineSheetOpen()) {
@@ -9484,7 +9783,7 @@ function onPageLoad() {
     if (pageLoaded) return;
     pageLoaded = true;
     bindCompareLifecycle();
-    prefetchMmaMaps();
+    if (typeof coreServiceOn !== 'function' || coreServiceOn('CORE_MMA_PREFETCH')) prefetchMmaMaps();
 
     waitForElement(SCENE_FOOTER, (sceneFooter) => {
         document.addEventListener("keydown", onKeyDown, true);
@@ -9501,7 +9800,7 @@ function onPageLoad() {
                 addUploadButtonToPage();
                 addNoteButtonToPage();
                 addSettingsButtonToPage();
-                syncCompareSession();
+                if (coreServiceOn('CORE_COMPARE')) syncCompareSession();
             } else {
                 document.getElementById('mwstmm-main')?.remove();
                 document.getElementById('note-btn')?.remove();
@@ -9528,15 +9827,17 @@ if (!pageLoaded) {
     setInterval(async () => {
         try {
             if (document.body) {
-                if (!coveragePzbHookInstalled || !coverageLayerSpecHookInstalled) tryInstallCoverageLayerFilterHook();
-                installCoverageStyleWorkerHook();
-                installMinimapCoverageTileHook();
-                refreshMinimapCoverageTiles();
+                if (coreServiceOn('CORE_COVERAGE_FILTER') && (!coveragePzbHookInstalled || !coverageLayerSpecHookInstalled)) tryInstallCoverageLayerFilterHook();
+                if (coreServiceOn('CORE_COVERAGE_STYLE') || coreServiceOn('CORE_COVERAGE_FILTER')) installCoverageStyleWorkerHook();
+                if (coreServiceOn('CORE_MINIMAP_COVERAGE')) {
+                    installMinimapCoverageTileHook();
+                    refreshMinimapCoverageTiles();
+                }
                 syncCoverageBarVisibility();
                 applyPegmanStyle();
-                syncMinimapMeasureLifecycle();
+                if (coreServiceOn('CORE_MINIMAP_MEASURE')) syncMinimapMeasureLifecycle();
             }
-            syncCompareSession();
+            if (coreServiceOn('CORE_COMPARE')) syncCompareSession();
             const result = extractParams(window.location.href);
             if (result && result.panoId) {
                 if(!document.getElementById('note-btn')) return;
@@ -9547,6 +9848,7 @@ if (!pageLoaded) {
                     currentPano = result.panoId;
                     await getLOCATION(result);
                     if(LOCATION && LOCATION)updateAltitudeNGeneration();
+                    if (LOCATION && coreServiceOn('CORE_REALTIME_EXACT_TIME')) fetchExactCaptureTime();
                     if (LOCATION) recordStreetViewVisit(LOCATION, {
                         heading: result.h,
                         pitch: result.t ? parseInt(result.t, 10) - 90 : 0,
@@ -9602,6 +9904,25 @@ let onKeyDown = async (e) => {
         return;
     }
     const binds = mergeKeybinds(CONFIG.KEYBINDS);
+    if (matchKeybind(e, binds.toggleSettings)) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        if (document.getElementById('svt-settings')) closeSettingsPanel();
+        else showSettingsPopup();
+        return;
+    }
+    if (matchKeybind(e, binds.openMma)) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        clickedMapButton();
+        return;
+    }
+    if (matchKeybind(e, binds.exactTime)) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        fetchExactCaptureTime();
+        return;
+    }
     if (matchKeybind(e, binds.importPrevious)) {
         if(!previousMapId) return
         e.stopImmediatePropagation();
@@ -10758,6 +11079,15 @@ inset 0 1px 0 rgba(255, 255, 255, 0.08);
   transform-origin: 50% 60%;
   outline: none;
 }
+#svt-settings.is-pegman-live .svt-set-head { overflow: visible; }
+#svt-settings .svt-set-deco {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: inherit;
+  pointer-events: none;
+  z-index: 1;
+}
 #svt-settings .svt-set-surface {
   position: relative;
   display: flex;
@@ -10858,6 +11188,7 @@ linear-gradient(90deg, rgba(122, 244, 255, 0.09) 1px, transparent 1px);
   width: 168px;
   height: 168px;
   pointer-events: none;
+  clip-path: inset(46px 36px 0 0);
 }
 #svt-settings .svt-set-orbit i {
   position: absolute;
@@ -10868,16 +11199,29 @@ linear-gradient(90deg, rgba(122, 244, 255, 0.09) 1px, transparent 1px);
 #svt-settings .svt-set-orbit i:nth-child(1) { animation: svt-set-spin 14s linear infinite; border-top-color: var(--svt-cyan); }
 #svt-settings .svt-set-orbit i:nth-child(2) { inset: 18px; animation: svt-set-spin 9s linear infinite reverse; border-right-color: var(--svt-gold); }
 #svt-settings .svt-set-orbit i:nth-child(3) { inset: 36px; animation: svt-set-spin 6s linear infinite; border-bottom-color: var(--svt-teal); }
-#svt-settings .svt-set-pegman {
+#svt-settings .svt-set-pegman-slot {
   position: relative;
   width: 52px;
   height: 52px;
   flex: 0 0 52px;
   z-index: 4;
+  overflow: visible;
+  pointer-events: none;
+}
+#svt-settings .svt-set-pegman {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 52px;
+  height: 52px;
+  margin: 0;
+  z-index: 1;
   pointer-events: none;
   opacity: 0.96;
   background-repeat: no-repeat;
   background-position: 0 0;
+  transform: translate(-50%, -50%);
+  transform-origin: center center;
   filter: drop-shadow(0 0 8px rgba(251, 188, 4, 0.35));
   will-change: transform;
   overflow: visible;
@@ -10906,7 +11250,8 @@ linear-gradient(90deg, rgba(122, 244, 255, 0.09) 1px, transparent 1px);
 #svt-settings .svt-set-pegman[data-action="dropping"]::after {
   opacity: 0.35;
 }
-#svt-settings .svt-set-pegman[data-action="rotating"]::after {
+#svt-settings .svt-set-pegman[data-action="rotating"]::after,
+#svt-settings .svt-set-pegman[data-action="dangling"]::after {
   opacity: 0;
 }
 #svt-settings .svt-set-head,
@@ -10945,7 +11290,7 @@ linear-gradient(90deg, rgba(122, 244, 255, 0.09) 1px, transparent 1px);
   background: #091923;
 }
 #svt-settings .svt-set-find svg { width: 14px; height: 14px; color: #8eacb8; }
-#svt-settings .svt-set-find input { width: 100%; height: 30px; border: 0; background: transparent; color: #eafcff; font: inherit; outline: none; }
+#svt-settings .svt-set-find input { width: 100%; height: 30px; border: 0; background: transparent; color: #eafcff; font: inherit; font-size: 14px; text-align: center; outline: none; }
 #svt-settings .svt-set-pane .is-miss { display: none; }
 #svt-settings .svt-set-field-reset {
   width: 28px;
@@ -10960,7 +11305,7 @@ linear-gradient(90deg, rgba(122, 244, 255, 0.09) 1px, transparent 1px);
 }
 #svt-settings .svt-set-field-reset[hidden] { display: none; }
 #svt-settings .svt-set-field-reset svg { width: 14px; height: 14px; }
-#svt-settings .svt-set-pane label { grid-template-columns: 1fr minmax(140px, 42%) auto; }
+#svt-settings .svt-set-pane label { grid-template-columns: minmax(0, 1fr) minmax(0, 42%) 28px; }
 #svt-settings .svt-set-titles p {
   margin: 0;
   font-size: 11px;
@@ -11016,9 +11361,25 @@ linear-gradient(90deg, rgba(122, 244, 255, 0.09) 1px, transparent 1px);
   border-color: var(--svt-cyan);
   background: rgba(18, 181, 203, 0.16);
 }
-#svt-settings svg { display: block; flex-shrink: 0; }
+#svt-settings svg { display: block; flex-shrink: 0; overflow: visible; }
+#svt-settings button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+}
+#svt-settings button svg { margin: 0; }
+#svt-settings .svt-set-close,
+#svt-settings .svt-set-field-reset,
+#svt-settings .svt-set-api-toggle,
+#svt-settings .svt-hist-actions button {
+  padding: 0;
+  display: grid;
+  place-items: center;
+}
 #svt-settings .svt-set-close svg,
 #svt-settings .svt-set-nav svg { width: 18px; height: 18px; }
+#svt-settings .svt-set-nav button { justify-content: flex-start; }
 #svt-settings .svt-set-nav svg { flex: 0 0 18px; }
 #svt-settings .svt-set-body {
   display: grid;
@@ -11093,6 +11454,22 @@ linear-gradient(90deg, rgba(122, 244, 255, 0.09) 1px, transparent 1px);
   height: 16px;
   flex: 0 0 auto;
 }
+#svt-settings .svt-set-pane h4 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 8px 0 0;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--svt-halo);
+}
+#svt-settings .svt-set-pane h4 svg {
+  width: 15px;
+  height: 15px;
+  flex: 0 0 15px;
+}
 #svt-settings .svt-set-promo-card {
   padding: 12px;
   border: 1px solid rgba(122,244,255,.12);
@@ -11123,6 +11500,7 @@ linear-gradient(90deg, rgba(122, 244, 255, 0.09) 1px, transparent 1px);
   font-size:12px;
   line-height:1.45;
 }
+#svt-settings .svt-set-about-card + h3 { margin-top: 18px; }
 #svt-settings .svt-set-about-card {
   display:flex;
   flex-direction:column;
@@ -11158,7 +11536,7 @@ linear-gradient(90deg, rgba(122, 244, 255, 0.09) 1px, transparent 1px);
 #svt-settings .svt-set-about-footer { margin-top:14px; color:var(--svt-muted); font-size:11px; }
 #svt-settings .svt-set-pane label {
   display: grid;
-  grid-template-columns: 1fr minmax(180px, 46%);
+  grid-template-columns: minmax(0, 1fr) minmax(0, 46%) 28px;
   gap: 12px;
   align-items: center;
   min-height: 42px;
@@ -11188,6 +11566,7 @@ linear-gradient(90deg, rgba(122, 244, 255, 0.09) 1px, transparent 1px);
   color: var(--svt-ink);
   font: inherit;
   font-size: 13px;
+  text-align: center;
   outline: none;
 }
 #svt-settings .svt-set-pane select {
@@ -11256,7 +11635,7 @@ linear-gradient(90deg, rgba(122, 244, 255, 0.09) 1px, transparent 1px);
   width: auto;
   height: auto;
 }
-#svt-settings .svt-set-row { grid-template-columns: 1fr auto !important; }
+#svt-settings .svt-set-row { grid-template-columns: minmax(0, 1fr) auto auto !important; align-items: center; }
 #svt-settings .svt-set-bind {
   display: flex;
   align-items: center;
@@ -11272,6 +11651,7 @@ linear-gradient(90deg, rgba(122, 244, 255, 0.09) 1px, transparent 1px);
   color: var(--svt-ink);
   font: inherit;
   font-size: 12px;
+  text-align: center;
   cursor: pointer;
 }
 #svt-settings .svt-set-key.is-listening {
@@ -11388,8 +11768,8 @@ linear-gradient(90deg, rgba(122, 244, 255, 0.09) 1px, transparent 1px);
   to { background-position: 28px 28px, 28px 28px; }
 }
 @keyframes svt-set-scan {
-  0% { top: -20%; }
-  100% { top: 100%; }
+  0% { top: 0; }
+  100% { top: 72%; }
 }
 @keyframes svt-set-beam {
   0%, 55% { transform: translateX(0) skewX(-18deg); opacity: 0; }
@@ -11420,7 +11800,8 @@ linear-gradient(90deg, rgba(122, 244, 255, 0.09) 1px, transparent 1px);
 @container (max-width: 640px) {
   #svt-settings .svt-hist-row { grid-template-columns: minmax(0,1fr); }
   #svt-settings .svt-hist-actions { justify-content: flex-end; flex-wrap: wrap; }
-  #svt-settings .svt-set-pane label { grid-template-columns: 1fr auto; }
+  #svt-settings .svt-set-pane label { grid-template-columns: minmax(0, 1fr) minmax(0, 42%) 28px; }
+  #svt-settings .svt-set-row { grid-template-columns: minmax(0, 1fr) auto auto !important; }
   #svt-settings .svt-hist-tabs { gap:12px; }
   #svt-settings .svt-hist-toolbar { gap:4px; }
   #svt-settings .svt-hist-toolbar button { flex:1 1 auto; min-width:0; }
@@ -11450,11 +11831,12 @@ border-bottom: 1px solid rgba(122, 244, 255, 0.1);
   }
   #svt-settings .svt-set-main { min-height: 240px; }
   #svt-settings .svt-set-nav button { width: auto; white-space: nowrap; }
-  #svt-settings .svt-set-pane label { grid-template-columns: 1fr; }
+  #svt-settings .svt-set-pane label { grid-template-columns: minmax(0, 1fr) minmax(0, 46%) 28px; }
+  #svt-settings .svt-set-row { grid-template-columns: minmax(0, 1fr) auto auto !important; }
   #svt-settings .svt-set-bind { justify-content: space-between; }
   #svt-settings .svt-set-foot { grid-template-columns: 1fr 1fr; }
   #svt-settings .svt-set-error { grid-column: 1 / -1; }
-  #svt-settings .svt-set-pegman { display: none; }
+  #svt-settings .svt-set-pegman-slot { display: none; }
 }
 @media (prefers-reduced-motion: reduce) {
   #svt-settings *,
@@ -11525,12 +11907,13 @@ transition-duration: 0.01ms !important;
 #svt-settings .svt-set-main::-webkit-scrollbar-thumb { background:rgba(122,244,255,.55); border-radius:8px; }
 #svt-settings .svt-set-pane { min-height:390px; }
 #svt-settings .svt-set-api-field { display:flex; align-items:center; gap:6px; min-width:0; }
-#svt-settings .svt-set-api-field input { min-width:0; width:auto !important; flex:1; }
+#svt-settings .svt-set-api-field input { min-width:0; width:auto !important; flex:1; text-align:center; }
 #svt-settings .svt-set-api-toggle { width:32px; height:32px; flex:0 0 32px; display:grid; place-items:center; border:1px solid rgba(122,244,255,.22); border-radius:8px; background:#091923; color:#dffaff; cursor:pointer; }
 #svt-settings .svt-set-api-toggle svg { width:18px; height:18px; }
-#svt-settings .svt-set-custom-select { position:relative; width:100%; display:inline-block; }
+#svt-settings .svt-set-custom-select { position:relative; width:100%; max-width:100%; min-width:0; display:block; }
+#svt-settings .svt-set-core-note { margin:0 0 4px; color:var(--svt-muted); font-size:12px; line-height:1.45; }
 #svt-settings .svt-set-custom-select > select { display:none !important; }
-#svt-settings .svt-set-select-trigger { width:100%; height:32px; text-align:left; border-radius:8px; border:1px solid rgba(122,244,255,.18); background:#091923; color:#eafcff; padding:0 10px; cursor:pointer; }
+#svt-settings .svt-set-select-trigger { width:100%; max-width:100%; min-width:0; height:32px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; text-align:center; border-radius:8px; border:1px solid rgba(122,244,255,.18); background:#091923; color:#eafcff; padding:0 10px; cursor:pointer; }
 #svt-settings .svt-set-options { display:none; position:fixed; z-index:100060; max-height:180px; overflow:auto; padding:4px; border-radius:8px; border:1px solid rgba(122,244,255,.25); background:#07141c; box-shadow:0 12px 28px rgba(0,0,0,.45); }
 #svt-settings .svt-set-options.is-open { display:block; }
 #svt-settings .svt-set-options[hidden] { display:none !important; }
@@ -11549,7 +11932,7 @@ transition-duration: 0.01ms !important;
 #svt-settings .svt-set-pane .svt-hist-group header label { display:flex; grid-template-columns:none; min-height:0; padding:0; background:transparent; border:0; box-shadow:none; }
 #svt-settings .svt-hist-search { display:flex; align-items:center; gap:8px; border:1px solid rgba(122,244,255,.18); border-radius:10px; background:#091923; padding:0 10px; }
 #svt-settings .svt-hist-search svg { width:16px; height:16px; flex:0 0 16px; align-self:center; color:#8eacb8; }
-#svt-settings .svt-hist-search input { flex:1; width:auto; height:34px; border:0; background:transparent; color:#eafcff; font:inherit; outline:none; text-align:left; }
+#svt-settings .svt-hist-search input { flex:1; width:auto; height:34px; border:0; background:transparent; color:#eafcff; font:inherit; outline:none; text-align:center; }
 #svt-settings .svt-hist-check input,
 #svt-settings .svt-hist-group header input { width:14px; height:14px; }
 #svt-settings .svt-hist-count { color:#8eacb8; font-size:12px; margin-right:auto; }
@@ -11596,11 +11979,11 @@ transition-duration: 0.01ms !important;
 #svt-settings .svt-hist-meta strong { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:13px; }
 #svt-settings .svt-hist-meta span { color:#8eacb8; font-size:11px; }
 #svt-settings .svt-hist-actions { display:flex; gap:4px; }
-#svt-settings .svt-hist-actions button { width:28px; height:28px; display:grid; place-items:center; border:1px solid rgba(122,244,255,.18); border-radius:8px; background:#091923; color:#dffaff; cursor:pointer; }
-#svt-settings .svt-hist-actions svg { width:15px; height:15px; margin:auto; }
+#svt-settings .svt-hist-actions button { width:28px; height:28px; padding:0; display:grid; place-items:center; border:1px solid rgba(122,244,255,.18); border-radius:8px; background:#091923; color:#dffaff; cursor:pointer; }
+#svt-settings .svt-hist-actions svg { width:15px; height:15px; }
 #svt-settings .svt-set-find svg { flex:0 0 14px; }
 #svt-settings .svt-set-api-toggle svg,
-#svt-settings .svt-set-field-reset svg { margin:auto; }
+#svt-settings .svt-set-field-reset svg { margin: 0; }
 #svt-settings .svt-hist-star { color:#8eacb8; }
 #svt-settings .svt-hist-star.is-on { color:#fbbc04; }
 #svt-settings .svt-hist-empty { color:#8eacb8; }

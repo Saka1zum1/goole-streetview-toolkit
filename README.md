@@ -1,60 +1,27 @@
 # Google Street View Toolkit
 
-Tampermonkey userscript for Google Street View: capture time, panorama download, coverage tools, Map Making App import, browse history, and related map helpers.
+A Tampermonkey / Violentmonkey script that adds everyday tools on **Google Street View**: sharper panorama info, downloads, map-making import, browsing history, and a rich settings panel.
 
-Install: [Greasy Fork](https://greasyfork.org/en/scripts/497741-google-streetview-toolkit-panorama-downloader) (updates from `@version` in the built userscript).
+**Install:** [Greasy Fork](https://greasyfork.org/en/scripts/497741-google-streetview-toolkit-panorama-downloader)
 
-## Preview
+**Try the settings UI in your browser (no Maps login):** [GitHub Pages preview](https://saka1zum1.github.io/goole-streetview-toolkit/)
 
-GitHub Pages preview of the settings panel, History list, and Pegman animation:
+## What it does
 
-- [https://saka1zum1.github.io/goole-streetview-toolkit/](https://saka1zum1.github.io/goole-streetview-toolkit/)
+- **Panorama info** — See when a scene was captured; copy a short link or one metadata field you pick (address, coordinates, pano ID, and more).
+- **Download** — Save the current panorama at several quality levels.
+- **Map Making App** — Send the current spot to [Map Making App](https://github.com/Saka1zum1/mma) (needs an API key in settings).
+- **History** — Automatically remembers places you’ve opened; bookmark favorites, search, and batch copy, download, or upload.
+- **Coverage & map extras** — Tune how Street View coverage looks, filter lines, unlock wider minimap zoom, and measure distances on the minimap.
+- **Compare & reports** — Overlap or split views across dates; build update-report text for the community.
+- **Comfort options** — Pegman skins, road labels and POI toggles, screenshot helpers, customizable keyboard shortcuts, and **Core** switches to turn off heavier features if you want a lighter session.
 
-The preview page is [`index.html`](index.html). It loads [`dist/google-streetview-toolkit.user.js`](dist/google-streetview-toolkit.user.js) with Tampermonkey stubs, so the panel can be opened without Google Maps.
+Open **Settings** (default tab: **Core**) from the in-page toolkit button. Search by section name to jump to a whole category, or search by label to find one option.
 
-## Build
-
-Source lives in `src/`. The installable userscript is generated from those modules:
+## Build from source
 
 ```bash
 npm run build
 ```
 
-Output:
-
-- `dist/google-streetview-toolkit.user.js`
-
-`npm run watch` rebuilds when `src/` changes.
-
-The build reads `@version` from `src/userscript-header.js`, writes the same value to `package.json`, and runs `node --check` on the output.
-
-## Changelog
-
-### 3.0.3.1
-
-- History group selection UI; popup backdrops without blur; icon alignment fixes; Greasy Fork descriptions link to the GitHub Pages preview (no banner image).
-
-### 3.0.3
-
-**Features**
-
-- Settings **History** page: Seen and Bookmark lists with thumbnails, search, batch bookmark/remove, and compact storage limits.
-- **General** settings: choose a single panorama metadata field for the **M** shortcut (replaces multi-field checkboxes).
-- GitHub Pages preview of the settings panel ([link above](#preview)).
-- Pegman drop animation re-enters from the top of the viewport while keeping the settings header layout stable.
-
-**Fixes**
-
-- History deduplication by panorama ID and coordinates (5 decimal places); improved thumbnail loading with default heading/pitch when POV is missing.
-- History toolbar/tabs layout (no sticky overlap); Chrome-style History nav icon.
-- Migration from legacy `COPY_META_FIELDS` to `COPY_META_FIELD`.
-
-### 3.0.2
-
-Earlier History pane, General settings layout, and related improvements (see git history).
-
-## Docs
-
-- [Architecture](docs/architecture.md)
-- [Google Street View internals](docs/google-street-view-internals.md)
-- [Kakao Street View compare](docs/kakao-street-view-compare.md)
+Produces `dist/google-streetview-toolkit.user.js`. Use `npm run watch` while editing `src/`.

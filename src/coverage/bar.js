@@ -173,6 +173,7 @@ function minimapTilePageHook() {
 }
 
 function installMinimapCoverageTileHook() {
+    if (typeof coreServiceOn === 'function' && !coreServiceOn('CORE_MINIMAP_COVERAGE')) return false;
     publishMinimapCoverageConfig();
     const page = typeof unsafeWindow !== 'undefined' ? unsafeWindow : window;
     if (page.__svtMinimapTileHooked === 6) return true;
@@ -231,6 +232,7 @@ function minimapStackUrls(url) {
 }
 
 function refreshMinimapCoverageTiles() {
+    if (typeof coreServiceOn === 'function' && !coreServiceOn('CORE_MINIMAP_COVERAGE')) return;
     installMinimapCoverageTileHook();
     document.querySelectorAll('img.svt-cov-labels').forEach((node) => {
         if (node.parentNode) node.parentNode.removeChild(node);
@@ -294,11 +296,17 @@ function updateCoverageBarState() {
     const bar = document.getElementById('svt-cov-bar');
     if (!bar) return;
     const cfg = getCoverageStyleConfig();
+    const filterOn = typeof coreServiceOn !== 'function' || coreServiceOn('CORE_COVERAGE_FILTER');
+    const styleOn = typeof coreServiceOn !== 'function' || coreServiceOn('CORE_COVERAGE_STYLE');
     bar.querySelectorAll('[data-svt-filter]').forEach(btn => {
+        btn.style.display = filterOn ? '' : 'none';
         btn.classList.toggle('is-active', btn.dataset.svtFilter === cfg.filter);
     });
     const styleBtn = bar.querySelector('[data-svt-style-btn]');
-    if (styleBtn) styleBtn.classList.toggle('is-on', !!cfg.enabled);
+    if (styleBtn) {
+        styleBtn.style.display = styleOn ? '' : 'none';
+        styleBtn.classList.toggle('is-on', !!cfg.enabled);
+    }
     updatePegmanBarThumb(bar);
 }
 

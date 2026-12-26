@@ -71,6 +71,7 @@ function parseMeta(data) {
         if(['IN','PR', 'CY', 'MK', 'XK', 'ME', 'AL', 'IM', 'GI'].includes(country))camera='smallcam'
         else if (['NA', 'PA' , 'OM', 'QA', 'EC', 'IS', 'FO', 'CR', 'SN', 'NG'].includes(country))camera='gen4trekker'
     }
+    else camera = generation;
     let isNewRoad= !history ? 'newroad' : false
     const tagEntries = [
         ["formattedDate", formattedDate],
@@ -112,6 +113,7 @@ function parseMeta(data) {
         road,
         worldsize,
         generation,
+        camera,
         links,
         history,
         originHeading,
@@ -165,6 +167,8 @@ async function getLOCATION(result){
     const metaData = await fetchGooglePanorama('GetMetadata', result.panoId);
     if(metaData && metaData[1]?.[0]?.length == 22 || metaData[1]?.[0]?.length == 20) {
         LOCATION = parseMeta(metaData);
+        const panel = document.getElementById('svt-settings');
+        if (panel) syncSettingsSnailImage(panel);
         return metaData;
     }
 }

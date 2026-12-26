@@ -98,6 +98,8 @@ const DEFAULT_CONFIG={
     ROAD_NAME_LABELS_VISIBILITY: true,
     ROAD_NAME_LABELS_3D_VISIBILITY: true,
     POI_VISIBILITY:true,
+    GROUND_ARROW_VISIBILITY: true,
+    GROUND_CROSS_VISIBILITY: true,
     COVERAGE_PREFERENCE: 0,
     OSM_ADDRESS:false,
     COVERAGE_STYLE: { ...DEFAULT_COVERAGE_STYLE },
@@ -110,17 +112,35 @@ const DEFAULT_CONFIG={
     SNAIL_SPEED: 1,
     SNAIL_KEEP_POSITION: true,
     COPY_META_FIELD: 'coordinates',
+    CORE_COVERAGE_FILTER: true,
+    CORE_COVERAGE_STYLE: true,
+    CORE_AUTO_HISTORY: true,
+    CORE_REALTIME_EXACT_TIME: false,
+    CORE_MINIMAP_ZOOM: true,
+    CORE_MINIMAP_COVERAGE: true,
+    CORE_MINIMAP_MEASURE: true,
+    CORE_PEGMAN_STYLE: true,
+    CORE_STREETVIEW_OVERLAY: true,
+    CORE_COMPARE: true,
+    CORE_ALTITUDE: true,
+    CORE_MMA_PREFETCH: true,
     KEYBINDS: {
+        toggleSettings: { enabled: true, key: 'tab', shift: false, ctrl: false, alt: false, meta: false },
+        openMma: { enabled: true, key: 'm', shift: false, ctrl: false, alt: false, meta: false },
+        exactTime: { enabled: true, key: 't', shift: false, ctrl: false, alt: false, meta: false },
         importPrevious: { enabled: true, key: 'z', shift: true, ctrl: false, alt: false, meta: false, shiftOrMeta: true },
         focusGuide: { enabled: true, key: 'x', shift: false, ctrl: false, alt: false, meta: false },
         hideUi: { enabled: true, key: 'h', shift: false, ctrl: false, alt: false, meta: false },
         copyLink: { enabled: true, key: 'c', shift: false, ctrl: false, alt: false, meta: false },
         updateReport: { enabled: true, key: 'v', shift: false, ctrl: false, alt: false, meta: false, shiftOptional: true },
-        copyMeta: { enabled: true, key: 'm', shift: false, ctrl: false, alt: false, meta: false },
+        copyMeta: { enabled: true, key: 'r', shift: false, ctrl: false, alt: false, meta: false },
     },
 };
 
 const KEYBIND_ACTIONS = [
+    { id: 'toggleSettings', label: 'Toggle settings panel' },
+    { id: 'openMma', label: 'Open Save to MMA' },
+    { id: 'exactTime', label: 'Get exact time' },
     { id: 'importPrevious', label: 'Import to previous map' },
     { id: 'focusGuide', label: 'Toggle focus line' },
     { id: 'hideUi', label: 'Hide interface' },
@@ -128,6 +148,27 @@ const KEYBIND_ACTIONS = [
     { id: 'updateReport', label: 'Generate update report' },
     { id: 'copyMeta', label: 'Copy metadata' },
 ];
+
+const CORE_SERVICE_FLAGS = [
+    'CORE_COVERAGE_FILTER',
+    'CORE_COVERAGE_STYLE',
+    'CORE_AUTO_HISTORY',
+    'CORE_REALTIME_EXACT_TIME',
+    'CORE_MINIMAP_ZOOM',
+    'CORE_MINIMAP_COVERAGE',
+    'CORE_MINIMAP_MEASURE',
+    'CORE_PEGMAN_STYLE',
+    'CORE_STREETVIEW_OVERLAY',
+    'CORE_COMPARE',
+    'CORE_ALTITUDE',
+    'CORE_MMA_PREFETCH',
+];
+
+function coreServiceOn(flag) {
+    if (!CONFIG) return DEFAULT_CONFIG[flag] !== false;
+    if (flag === 'CORE_REALTIME_EXACT_TIME') return CONFIG.CORE_REALTIME_EXACT_TIME === true;
+    return CONFIG[flag] !== false;
+}
 
 function clampHistoryMax(value) {
     const n = parseInt(value, 10);
@@ -179,7 +220,12 @@ function loadMergedConfig() {
         SNAIL_SPEED: clampAnimSpeed(saved.SNAIL_SPEED),
         SNAIL_KEEP_POSITION: saved.SNAIL_KEEP_POSITION !== false,
         COPY_META_FIELD: normalizeCopyMetaField(saved),
+        CORE_REALTIME_EXACT_TIME: saved.CORE_REALTIME_EXACT_TIME === true,
     };
+    CORE_SERVICE_FLAGS.forEach((flag) => {
+        if (flag === 'CORE_REALTIME_EXACT_TIME') return;
+        merged[flag] = saved[flag] !== false;
+    });
     delete merged.COPY_META_FIELDS;
     if (saved.ROAD_NAME_LABELS_3D_VISIBILITY === undefined && saved.ROAD_NAME_LABELS_VISIBILITY !== undefined) {
         merged.ROAD_NAME_LABELS_3D_VISIBILITY = !!saved.ROAD_NAME_LABELS_VISIBILITY;

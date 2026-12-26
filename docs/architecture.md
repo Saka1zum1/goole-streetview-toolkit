@@ -70,7 +70,7 @@ docs/
 | `config.js`、`state.js` | 默认配置、合并迁移、全局状态与 document-start 钩子 |
 | `ui/icons.js` | 统一图标组件：内联 SVG、About 标记和工具栏 Blob URL |
 | `history.js` | 街景浏览记录、收藏、LRU 与紧凑持久化 |
-| `ui/settings.js` | 设置面板、分区、快捷键、Pegman 动画、蜗牛及 About/Promotion |
+| `ui/settings.js` | 设置面板、分区、快捷键、Pegman 动画、蜗牛及 About（含 Useful tools） |
 | `ui/history.js` | History 列表、搜索、批量操作与下载进度 |
 | `ui/buttons.js` | 标题栏探测/下载按钮及独立下载面板 |
 | `ui/styles.js` | 用户脚本全部自定义样式 |
@@ -98,22 +98,29 @@ docs/
 
 设置面板入口为 `#settings-btn`，主体为 `#svt-settings`。
 
-分区：
+分区（导航一项对应一个 `data-pane`）：
 
-- General：日期/时间格式、测距精度、搜索半径、单位、历史容量与保存时长、Pegman/蜗牛速度、是否保持蜗牛位置、复制 metadata 的单个字段。
+- Chronograph：日期/时间格式、测距精度（秒）。
+- Measure：搜索半径、长度单位。
+- Data：历史容量与保存时长、复制 metadata 字段。
+- Animation：Pegman/蜗牛速度与是否保持蜗牛位置。
+- Street View overlay：道路标签、3D 路名、POI、地面导航箭头、地面目标交叉锚点。
+- Map overlay：非官方覆盖、覆盖偏好与过滤、Pegman 皮肤。
+- Core：齿轮图标。开关占用内存或影响实时性能的核心服务：Coverage line filter、Coverage line style customizer、Auto history、Realtime exact time、Minimap zoom unlock、Minimap coverage tiles、Minimap measure、Pegman style replacement、Street View overlay hooks、History compare、Altitude and generation、MMA map prefetch。Realtime exact time 默认关闭；其余默认开启。关闭后对应轮询、Worker 改写、历史写入或对比会话不再运行。部分 document-start 钩子需刷新页面后才完全卸载。
 - History：Seen / Bookmark 列表、搜索、批量操作。
-- Integration：MMA API key、最近地图、更新检查与地址回退。
-- Overlay：道路标签、POI。
-- Coverage：非官方覆盖、覆盖偏好与过滤、Pegman。
+- Integration：MMA API key、最近地图、更新检查与地址回退。导航图标为多块拼图。
 - Keybinds：快捷键。
-- Promotion：Useful Tools & Sites 卡片。
-- About：版本、作者、许可、平台及项目链接。
+- About：版本、作者、许可、平台及项目链接；其下 **Useful tools & sites** 使用四格导航图标，卡片列表不变。
 
-面板默认宽度 `min(920px, 视口)`。右侧、底边和右下角可拖动调整宽高，尺寸写入 `SVT_SET_SIZE`。导航上方有设置搜索框，按标签文字定位分区和字段。控件沿用设置面板深色 HUD 风格。`.svt-set-pegman` 放在标题栏左侧，避免与导航和 History 列表重叠。标题栏不再放置罗盘装饰。
+Save configuration 仍播放提交高亮动画并更新状态文案，不再自动关闭面板。`.svt-set-deco` 裁剪扫描线等装饰；`svt-set-scan` 仅在面板内从上到下扫过。设置区内 input、select 与自定义下拉触发器文字居中。dangling 预览不显示 Pegman 底部光圈。
+
+Street View overlay 中关闭 Ground arrow 时跳过 `drawElements` 的 `count === 12 || count === 150`；关闭 Ground cross 时跳过 `count === 6`。原理与隐藏 3D 路名相同。
+
+面板默认宽度 `min(920px, 视口)`，打开时默认显示 **Core** 分区。右侧、底边和右下角可拖动调整宽高，尺寸写入 `SVT_SET_SIZE`。导航上方有设置搜索框：关键词与分区 `data-section`、导航按钮文字或分区 `h3` 标题匹配时，切换到该分区并显示其下全部配置项（不做字段过滤）；否则按标签文字过滤字段并跳转到首个匹配分区。控件沿用设置面板深色 HUD 风格。`.svt-set-pegman` 放在标题栏左侧，避免与导航和 History 列表重叠。标题栏不再放置罗盘装饰。
 
 自定义下拉打开时把 `.svt-set-options` 挂到 `#svt-settings`，避免被 shell 的 `transform` 和 surface 裁剪。列表按视口定位，靠近底部时向上展开；点击面板其他位置或再次点击触发器会关闭。
 
-`Restore section` 只把当前分区恢复为默认值。每个配置项在值偏离打开面板时的状态后显示重置按钮，点击后回到该次打开时的值。窄屏下导航改为横向滚动，History 行改为单列，下拉占满行宽。
+`Restore section` 只把当前分区恢复为默认值。每个配置项在值偏离打开面板时的状态后显示重置按钮，点击后回到该次打开时的值。`.svt-set-row` 的标签、开关和重置按钮始终排在同一行，不因重置按钮出现而增高。自定义下拉所在行使用 `minmax(0, …)` 列宽，触发器过长时省略，重置按钮保持在同一行。`.svt-set-orbit` 用 `clip-path` 裁在面板圆角内，拖拽后面板 overflow 变化时圆环也不溢出。窄屏下导航改为横向滚动，History 行改为单列，下拉占满行宽。
 
 ### 6.1 Pegman 动画
 
@@ -126,13 +133,15 @@ docs/
 - 帧号从 0 开始，`round(8 + x / 2.5)` 只取 0–16，不使用第 17 帧。原生背景偏移为 `-75 × 帧号 - 3` px；预览按自身 68 px 帧高对齐，沿用 `pegman.js` 的 v2 转换及 v3 布局。
 - 原生地图向左右边缘平移时会持续牵引。预览在水平拖出起点 50 px 且指针进入视口左右 50 px 范围时模拟该效果：沿牵引方向以 13/18 px 为换向阈值，每步改变速度 0.01 px/ms，限速 ±0.05 px/ms。离开边缘恢复阻尼，不移动地图。
 
-**面板适配**：预览固定 52 px 并留在标题栏格子里。拖拽结束时隐藏原节点，另用 `position:fixed` 的飞行节点按二次加速落到页面底部，再从页面最上方落回原位，时长随距离和 `PEGMAN_DROP_SPEED` 变化，然后恢复旋转。飞行期间标题栏其它元素的位置和大小保持不变。旋转帧间隔 `150 / PEGMAN_ROTATE_SPEED` ms，悬挂步进 `10 / PEGMAN_DANGLE_SPEED` ms。再次抓取会中断落下；换肤或关闭时使旧资源回调失效并清理计时器与飞行节点。面板首次拖动后不再触发入场 `rise`，移动时保持面板位置及蜗牛轨道同步。
+**面板适配**：`.svt-set-pegman-slot` 在标题栏固定 52×52 px，不参与 grid 行高伸缩；`.svt-set-pegman` 绝对居中于槽内。v3 在 `dangling` / `dropping` 时 sprite 放大 1.5 倍，绘制格可大于 52 px 但不撑高 `svt-set-head`。开始 `dropping` 飞行前把占位节点收拢为 52×52 并 `visibility: hidden`，顶栏高度在落下全程保持不变。v2 保持原尺寸。动画期间标题栏 `overflow: visible` 以容纳竖直抬升。拖拽结束时隐藏原节点，另用 `position:fixed` 的飞行节点按二次加速落到页面底部，再从页面最上方落回原位，时长随距离和 `PEGMAN_DROP_SPEED` 变化，然后恢复旋转。飞行期间标题栏其它元素的位置和大小保持不变。旋转帧间隔 `150 / PEGMAN_ROTATE_SPEED` ms，悬挂步进 `10 / PEGMAN_DANGLE_SPEED` ms。再次抓取会中断落下；换肤或关闭时使旧资源回调失效并清理计时器与飞行节点。面板首次拖动后不再触发入场 `rise`，移动时保持面板位置及蜗牛轨道同步。
 
 回归检查：从静止向左移动 20 px 后按住，应从 8 到 16，越过中点回摆到约 4，再停在 8；反向拖动呈镜像。持续小幅移动不应卡在中间帧。
 
 ### 6.2 蜗牛
 
 `showSettingsPopup()` 调用 `startSettingsSnail(root)`。蜗牛是 `.svt-set-shell` 内的独立按钮，与 `.svt-set-surface` 同级。只有内层 surface 裁剪面板内容，外层 shell 负责定位和拖拽。蜗牛在面板局部坐标中移动，暂停、拖动、入场和退场时都跟随外框。
+
+设置蜗牛图片随当前街景 metadata 的 `camera` 字段变化（与 `parseMeta` / `LOCATION.camera` 一致）：`smallcam` → 小号车载 emoji，`gen4trekker` → Gen4 徒步车 emoji，缺省或其它值 → 默认蜗牛。全景元数据刷新且设置面板已打开时同步更换图片。
 
 - **轨道**：从右上圆角与上边的切点出发，原图保持正向，沿上、左、下、右四边逆时针爬行。CSS `offset-path` 由四条直线和四段四分之一圆弧组成，`offset-rotate: reverse` 适配朝左的原图，每个圆角连续逆时针转 90°。中心线外移图片半宽，圆弧半径也增加同样的距离，图片底边与外框相切。
 - **速度和拖拽**：Web Animations API 线性播放 `offset-distance: 0% → 100%`，一圈时长 `96000 / SNAIL_SPEED` ms。常速等于当前外轨周长除以该时长。纯平移时轨道与面板同步，周长不变，速度不变；尺寸变化时 `ResizeObserver` 重算路径，浏览器按新周长换算像素速度，保留播放进度。视口边缘预留图片宽度加 4 px（桌面 32 px，窄屏 26 px），缩放窗口时重新限制已拖动面板的位置。`SNAIL_KEEP_POSITION` 为真时，关闭面板把 `currentTime` 与暂停状态写入 `SVT_SNAIL`，下次打开从该进度继续。
@@ -151,19 +160,26 @@ docs/
 
 Seen 按最近浏览时间倒序，并按 Today / Yesterday / 日期分组。超过 `HISTORY_MAX` 时按 LRU 丢掉最旧的未见收藏记录；超过 `HISTORY_MAX_AGE_DAYS`（0 为不限期）同样只清 Seen。Bookmark 独立保留，删除 Seen 不会删收藏。
 
-每条 Seen 显示 `locality, region`（过长省略）、上次浏览时间，以及进入、复制短链、收藏、删除。Bookmark 显示收藏时间，并用上传 MMA、下载全景替换收藏按钮和上次浏览时间。点击行即可选中，不再使用行内复选框；点击日期分组标题可切换该组全选。搜索按地址过滤。支持全选、反选，以及按 Today / Yesterday / 7 天 / 30 天选中。Seen / Bookmark 使用下划线页签，工具栏不铺底色，窄面板时按钮换行。工具栏显示已选数量。面板宽度不足 640 px 或视口变窄时，History 行改为单列，操作按钮加大并可换行。History 分区图标采用逆时针时钟样式。
+每条 Seen 显示 `locality, region`（过长省略）、上次浏览时间，以及进入、复制短链、上传 MMA、下载全景、收藏、删除。Bookmark 显示收藏时间，并用上传 MMA、下载全景替换收藏按钮和上次浏览时间。点击行即可选中，不再使用行内复选框；点击日期分组标题可切换该组全选。搜索按地址过滤。支持全选、反选，以及按 Today / Yesterday / 7 天 / 30 天选中。Seen / Bookmark 使用下划线页签，工具栏不铺底色，窄面板时按钮换行。工具栏显示已选数量。面板宽度不足 640 px 或视口变窄时，History 行改为单列，操作按钮加大并可换行。History 分区图标采用逆时针时钟样式。
 
 批量复制导出 `[{lat,lng,heading,pitch,zoom,panoId}, ...]`。批量下载先走 `showSvtDownloadPanel()` 选画质，再复用 `downloadPanoramaImage()`；进度写在 `.svt-set-status`，关闭面板后改到顶部小号 `#svt-hist-progress`（进度条、`done / total`、关闭按钮，不显示 Downloading 文案）。批量上传只列出地图和 `previousTags`，调用 `importLocations()`。
 
 ### 6.4 API key 与 About
 
-Integration 的 MMA API key 提供 eye open/close SVG 切换。脚本启动后若已保存有效 API key，`boot.js` 调用 `prefetchMmaMaps()` 预取地图列表。About 分区包含脚本版本、作者、许可证、平台及项目、Greasy Fork、Discord 链接；项目链接指向 `https://github.com/Saka1zum1/goole-streetview-toolkit/`。About 图标由 `aboutIconSvg()` / `svtIcon()` 提供 magnifier、GitHub、Greasy Fork 和 Discord SVG；magnifier logo 使用浅色底座，外部链接保留统一图标与文字布局。
+Integration 的 MMA API key 提供 eye open/close SVG 切换。脚本启动后若已保存有效 API key，`boot.js` 调用 `prefetchMmaMaps()` 预取地图列表。About 分区包含脚本版本、作者、许可证、平台及项目、Greasy Fork、Discord 链接；项目链接指向 `https://github.com/Saka1zum1/goole-streetview-toolkit/`。About 卡片下方列出 Useful tools & sites。About 图标由 `aboutIconSvg()` / `svtIcon()` 提供 magnifier、GitHub、Greasy Fork 和 Discord SVG；magnifier logo 使用浅色底座，外部链接保留统一图标与文字布局。
 
-设置页、History 与 About 图标都走 `svtIcon()`。General 分区使用齿轮图标。
+设置页、History 与 About 图标都走 `svtIcon()`。General 与 Core 分区使用齿轮图标；General 分组标题分别使用 chronograph、measure、data、animation、overlay、coverage 图标。Integration 使用拼图轮廓图标。预览页与设置面板内的按钮 SVG 在按钮格子中水平垂直居中。
 
 ### 6.5 Copy metadata
 
-Keybinds 新增 `copyMeta`，默认 `M`。General 用下拉选择其中一个字段：coordinates、panoId、countryCode、countryName、region、locality、road、date、altitude、generation。快捷键只复制当前选中的那一个字段；`date` 优先使用街景标题卡上显示的日期文本，`countryName` 由 countryCode 查询。
+Keybinds 中 `copyMeta` 默认 `R`。General 用下拉选择其中一个字段：coordinates、panoId、countryCode、countryName、region、locality、road、date、altitude、generation。快捷键只复制当前选中的那一个字段；`date` 优先使用街景标题卡上显示的日期文本，`countryName` 由 countryCode 查询。
+
+### 6.6 默认快捷键
+
+- `toggleSettings`：默认 `Tab`，打开或关闭设置面板。
+- `openMma`：默认 `M`，打开 Save to Map Making 面板。
+- `exactTime`：默认 `T`，执行与日历按钮相同的精确拍摄时间查询。
+- `copyMeta`：默认 `R`。
 
 ## 7. 弹窗与下载面板
 

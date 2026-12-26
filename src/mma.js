@@ -51,6 +51,7 @@ async function mmaFetch(url, options = {}) {
 }
 
 function prefetchMmaMaps() {
+    if (typeof coreServiceOn === 'function' && !coreServiceOn('CORE_MMA_PREFETCH')) return;
     const key = CONFIG && CONFIG.MAP_MAKING_API_KEY;
     if (!key || key === 'PASTE_YOUR_KEY_HERE' || MAP_LIST) return;
     getMaps().then((maps) => { MAP_LIST = maps; }).catch(() => {});

@@ -260,6 +260,10 @@ function waitForTimelineThenActivate() {
 }
 
 function syncCompareSession() {
+    if (typeof coreServiceOn === 'function' && !coreServiceOn('CORE_COMPARE')) {
+        if (compareOn || compareSession) teardownCompareSession();
+        return;
+    }
     // Timeline thumbs remount when walking between panos. Never tear down an active
     // compare just because button.aLPB6c briefly disappears.
     if (timelineSheetOpen()) {

@@ -4,7 +4,7 @@ Google Street View Toolkit adds practical tools for exploring and working with G
 
 ## Settings preview (GitHub Pages)
 
-Try the settings panel, History lists, and Pegman animation in your browser (no Google Maps required):
+Try the script in your browser (no Google Maps required):
 
 - [https://saka1zum1.github.io/goole-streetview-toolkit/](https://saka1zum1.github.io/goole-streetview-toolkit/)
 
@@ -20,9 +20,10 @@ Try the settings panel, History lists, and Pegman animation in your browser (no 
 - Choose Pegman skins and customize coverage display.
 - Unlock additional minimap zoom levels and use minimap distance measurement tools.
 - Take clean screenshots and toggle the crosshair.
-- **History**: automatically record seen panoramas, bookmark favorites, search, batch actions, and thumbnails in Settings.
-- Copy one panorama metadata field at a time (configurable in General settings).
-- Configure formats, units, shortcuts, and other preferences from the Settings panel.
+- **History**: automatically record seen panoramas, bookmark favorites, search, batch copy/download/upload, and thumbnails in Settings.
+- Copy one panorama metadata field at a time (choose field in **Data** settings; shortcut **R**).
+- **Core**: turn off heavy background services (coverage hooks, auto history, realtime exact time, minimap extras, compare, MMA prefetch, and more).
+- Settings navigation: **Chronograph**, **Measure**, **Data**, **Animation**, **Street View overlay**, **Map overlay**, **Core**, **History**, **Integration**, **Keybinds**, **About** (with community tool cards).
 
 ## Using the toolkit
 
@@ -33,14 +34,19 @@ Open Google Maps and enter Street View. Toolkit controls appear alongside the St
 - Use the note/report control to generate update-report text.
 - Use the coverage controls to change or filter displayed Street View coverage.
 - Open Settings → **History** for Seen / Bookmark lists and storage limits.
-- Open Settings → **General** to pick which metadata field **M** copies.
+- Open Settings → **Data** to pick which metadata field **R** copies.
+- Open Settings → **Core** to enable or disable heavy background services.
+- **Save configuration** plays a confirmation animation and keeps the panel open.
 
 ## Keyboard shortcuts
 
 Shortcuts can be changed in Settings. Default shortcuts include:
 
+- **Tab**: Open or close the settings panel.
+- **M**: Open the Save to Map Making panel.
+- **T**: Get the exact capture time.
 - **C**: Copy the short link.
-- **M**: Copy the selected panorama metadata field (coordinates, pano ID, address, date, etc.).
+- **R**: Copy the selected panorama metadata field (coordinates, pano ID, address, date, etc.).
 - **V**: Generate an update report.
 - **X**: Toggle the crosshair.
 - **H**: Take a clean screenshot.

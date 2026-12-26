@@ -152,6 +152,8 @@ function historyRowHtml(rec, kind) {
            <button type="button" data-hist-row="delete" title="Delete">${historyIcon('trash')}</button>`
         : `<button type="button" data-hist-row="enter" title="Enter">${historyIcon('enter')}</button>
            <button type="button" data-hist-row="copy" title="Copy short link">${historyIcon('copy')}</button>
+           <button type="button" data-hist-row="upload" title="Upload to Map Making">${historyIcon('upload')}</button>
+           <button type="button" data-hist-row="download" title="Download panorama">${historyIcon('download')}</button>
            <button type="button" data-hist-row="bookmark" class="svt-hist-star${starOn}" title="Bookmark">${historyIcon('star')}</button>
            <button type="button" data-hist-row="delete" title="Delete">${historyIcon('trash')}</button>`;
     return `<article class="svt-hist-row" data-id="${rec.id}">

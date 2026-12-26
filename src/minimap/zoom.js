@@ -26,6 +26,7 @@ function installMinimapMinZoomBypass() {
         }
     }
     function shouldIntercept(url) {
+        if (typeof coreServiceOn === 'function' && !coreServiceOn('CORE_MINIMAP_ZOOM')) return false;
         if (!url.includes('/maps/_/js/') || url.startsWith('blob:')) return false;
         return url.includes('ed=1') || url.includes('maps.m.') || url.includes('maps.w.');
     }

@@ -359,6 +359,10 @@ function pegmanOverrideCss(skin) {
 }
 
 function applyPegmanStyle() {
+    if (typeof coreServiceOn === 'function' && !coreServiceOn('CORE_PEGMAN_STYLE')) {
+        document.getElementById('svt-pegman-style')?.remove();
+        return;
+    }
     const skin = getPegmanStyle();
     let tag = document.getElementById('svt-pegman-style');
     if (skin === 'auto') {
