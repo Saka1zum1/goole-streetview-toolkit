@@ -1,3 +1,4 @@
+<div style="text-align:center"><img src="https://s3.bmp.ovh/2026/12/27/ptcP6iJv.jpg" style="max-width:800px;width:100%"></div>
 # Google 街景工具箱
 
 Google Street View Toolkit 为谷歌街景提供实用增强功能。
