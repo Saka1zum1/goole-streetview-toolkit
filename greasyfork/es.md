@@ -16,6 +16,8 @@ Google Street View Toolkit añade herramientas prácticas a Google Street View.
 - Elegir estilos de Pegman y ajustar la cobertura mostrada.
 - Desbloquear más niveles de zoom del minimapa y medir distancias.
 - Tomar capturas limpias y activar o desactivar la mira.
+- **Historial**: panoramas vistos, marcadores, búsqueda, acciones por lotes y miniaturas en ajustes.
+- Copiar un solo campo de metadatos del panorama (ajuste **General**, atajo **M**).
 - Configurar formatos, unidades, atajos y otros ajustes desde el panel de configuración.
 
 ## Uso
@@ -26,13 +28,15 @@ Abre Google Maps y entra en Street View. Los controles aparecen junto a la inter
 - Usa el botón de Map Making App para guardar la ubicación actual.
 - Usa el control de nota/informe para generar un informe.
 - Usa los controles de cobertura para cambiar o filtrar la vista.
-- Abre Configuración para personalizar el toolkit.
+- Ajustes → **Historial**: listas Vistos / Marcadores y límites de almacenamiento.
+- Ajustes → **General**: campo que copia **M**.
 
 ## Atajos predeterminados
 
 Puedes cambiarlos en Configuración:
 
 - **C**: Copiar el enlace corto.
+- **M**: Copiar el campo de metadatos elegido (coordenadas, ID de panorama, dirección, fecha, etc.).
 - **V**: Generar un informe de actualización.
 - **X**: Mostrar u ocultar la mira.
 - **H**: Tomar una captura limpia.

@@ -16,6 +16,8 @@ Google Street View Toolkit adds practical tools for exploring and working with G
 - Choose Pegman skins and customize coverage display.
 - Unlock additional minimap zoom levels and use minimap distance measurement tools.
 - Take clean screenshots and toggle the crosshair.
+- **History**: automatically record seen panoramas, bookmark favorites, search, batch actions, and thumbnails in Settings.
+- Copy one panorama metadata field at a time (configurable in General settings).
 - Configure formats, units, shortcuts, and other preferences from the Settings panel.
 
 ## Using the toolkit
@@ -26,13 +28,15 @@ Open Google Maps and enter Street View. Toolkit controls appear alongside the St
 - Use the Map Making App button to save the current location.
 - Use the note/report control to generate update-report text.
 - Use the coverage controls to change or filter displayed Street View coverage.
-- Open Settings to adjust the toolkit to your preferences.
+- Open Settings → **History** for Seen / Bookmark lists and storage limits.
+- Open Settings → **General** to pick which metadata field **M** copies.
 
 ## Keyboard shortcuts
 
 Shortcuts can be changed in Settings. Default shortcuts include:
 
 - **C**: Copy the short link.
+- **M**: Copy the selected panorama metadata field (coordinates, pano ID, address, date, etc.).
 - **V**: Generate an update report.
 - **X**: Toggle the crosshair.
 - **H**: Take a clean screenshot.

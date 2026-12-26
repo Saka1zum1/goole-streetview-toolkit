@@ -16,6 +16,8 @@ Google Street View Toolkit ajoute des outils pratiques à Google Street View.
 - Choisir un Pegman et ajuster l’affichage de la couverture.
 - Débloquer davantage de niveaux de zoom de la mini-carte et mesurer des distances.
 - Prendre une capture sans éléments d’interface et afficher le réticule.
+- **Historique** : panoramas vus, favoris, recherche, actions groupées et vignettes dans les paramètres.
+- Copier un seul champ de métadonnées du panorama (réglage **Général**, raccourci **M**).
 - Configurer formats, unités, raccourcis et préférences dans les paramètres.
 
 ## Utilisation
@@ -26,13 +28,15 @@ Ouvrez Google Maps et passez en Street View. Les commandes apparaissent près de
 - Utilisez le bouton Map Making App pour enregistrer le lieu actuel.
 - Utilisez le contrôle note/rapport pour créer un rapport.
 - Utilisez les contrôles de couverture pour modifier ou filtrer l’affichage.
-- Ouvrez les paramètres pour personnaliser le toolkit.
+- Paramètres → **Historique** : listes Vu / Favoris et limites de stockage.
+- Paramètres → **Général** : champ copié avec **M**.
 
 ## Raccourcis par défaut
 
 Ils peuvent être modifiés dans les paramètres :
 
 - **C** : Copier le lien court.
+- **M** : Copier le champ de métadonnées sélectionné (coordonnées, ID panorama, adresse, date, etc.).
 - **V** : Générer un rapport de mise à jour.
 - **X** : Afficher ou masquer le réticule.
 - **H** : Prendre une capture d’écran nette.

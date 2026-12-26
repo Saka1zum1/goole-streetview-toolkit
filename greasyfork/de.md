@@ -16,6 +16,8 @@ Google Street View Toolkit erweitert Google Street View um praktische Werkzeuge.
 - Pegman-Aussehen auswählen und die Abbildungsanzeige einstellen.
 - Weitere Minikarten-Zoomstufen freischalten und Entfernungen messen.
 - Saubere Screenshots aufnehmen und das Fadenkreuz ein- oder ausblenden.
+- **Verlauf**: besuchte Panoramen, Lesezeichen, Suche, Stapelaktionen und Vorschaubilder in den Einstellungen.
+- Ein Metadatenfeld des Panoramas kopieren (unter **Allgemein**, Tastenkürzel **M**).
 - Formate, Einheiten, Tastenkürzel und weitere Optionen in den Einstellungen ändern.
 
 ## Verwendung
@@ -26,13 +28,15 @@ Google Street View Toolkit erweitert Google Street View um praktische Werkzeuge.
 - Map-Making-App-Schaltfläche zum Speichern des aktuellen Standorts verwenden.
 - Notiz-/Bericht-Steuerung zum Erstellen eines Update-Berichts verwenden.
 - Abdeckungssteuerelemente zum Ändern oder Filtern der Anzeige verwenden.
-- Einstellungen öffnen, um das Toolkit anzupassen.
+- Einstellungen → **Verlauf**: Angesehen / Lesezeichen und Speichergrenzen.
+- Einstellungen → **Allgemein**: Feld für **M** wählen.
 
 ## Standard-Tastenkürzel
 
 Diese können in den Einstellungen geändert werden:
 
 - **C**: Kurzlink kopieren.
+- **M**: Das gewählte Metadatenfeld kopieren (Koordinaten, Panorama-ID, Adresse, Datum usw.).
 - **V**: Update-Bericht erstellen.
 - **X**: Fadenkreuz ein-/ausblenden.
 - **H**: Sauberen Screenshot aufnehmen.
