@@ -175,7 +175,7 @@ let onKeyDown = async (e) => {
 
     if (matchKeybind(e, binds.hideUi)) {
         e.stopImmediatePropagation();
-        toggleElementHidden()
+        if (!e.repeat) toggleElementHidden()
     }
 
     if (matchKeybind(e, binds.copyLink)) {

@@ -49,6 +49,54 @@ GM_addStyle(`
 	gap: 5px;
 	align-items: flex-start;
 }
+.svt-icon-glyph {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	width: 22px;
+	height: 22px;
+	color: currentColor;
+	pointer-events: none;
+	flex-shrink: 0;
+}
+.svt-icon-glyph svg {
+	display: block;
+	width: 100%;
+	height: 100%;
+}
+#note-btn.svt-map-float-btn,
+#settings-btn.svt-map-float-btn,
+#mwstmm-main.svt-map-float-btn {
+	color: #fff;
+	justify-content: center;
+	align-items: center;
+}
+#mwstmm-main > .mwstmm-settings-option {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	padding: 0;
+	margin: -1px;
+	overflow: hidden;
+	clip: rect(0, 0, 0, 0);
+	border: 0;
+	opacity: 0;
+	pointer-events: none;
+}
+.svt-map-float-btn .svt-icon-glyph {
+	width: 20px;
+	height: 20px;
+}
+.svt-titlecard-icon-btn {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	color: #9aa0a6;
+	transition: color 0.15s ease;
+}
+.svt-titlecard-icon-btn:hover {
+	color: #fff;
+}
 #note-btn {
  	position: absolute;
 width:40px;
@@ -60,8 +108,6 @@ right: 7.2rem;
 border: none;
 border-radius: 50%;
 background: #00000099;
-background-repeat: no-repeat;
-background-position:50%;
  	flex-direction: column;
  	gap: 5px;
  	align-items: flex-start;
@@ -103,8 +149,6 @@ right: 7.2rem;
 border: none;
 border-radius: 50%;
 background: #00000099;
-background-repeat: no-repeat;
-background-position:50%;
  	flex-direction: column;
  	gap: 5px;
  	align-items: flex-start;
@@ -160,8 +204,6 @@ right: 4rem;
 border: none;
 border-radius: 50%;
 background: #00000099;
-background-repeat: no-repeat;
-background-position:50%;
  	flex-direction: column;
  	gap: 5px;
  	align-items: flex-start;

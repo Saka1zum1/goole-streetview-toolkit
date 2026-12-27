@@ -38,15 +38,6 @@ async function getShortUrl(record) {
     }, (error) => Promise.reject('Request error: ' + error));
 }
 
-function addButtonHoverEffect(button, hoverImageUrl, defaultImageUrl) {
-    button.addEventListener("mouseenter", function(event) {
-        button.style.backgroundImage = `url(${hoverImageUrl})`;
-    });
-    button.addEventListener("mouseleave", function(event) {
-        button.style.backgroundImage = `url(${defaultImageUrl})`;
-    });
-}
-
 async function getCountryName(code) {
     try {
         const res = await gmRequest({ url: "https://cdn.jsdelivr.net/gh/umpirsky/country-list/data/en_US/country.json" });
@@ -258,11 +249,11 @@ function addUploadButtonToPage() {
     const element = document.createElement('div');
 
     element.id = 'mwstmm-main';
+    element.className = 'svt-map-float-btn';
 
-    element.style.backgroundImage=`url(${saveUrl})`
     element.setAttribute('data-text',"Save to MapMaking")
 
-    element.innerHTML = `
+    element.innerHTML = `<span class="svt-icon-glyph">${svtIcon('save')}</span>
     <div class="mwstmm-settings-option" id="mwstmm-opt-save-loc"/>`;
 
     container.appendChild(element);
@@ -284,8 +275,9 @@ function addNoteButtonToPage() {
     const element = document.createElement('div');
 
     element.id = 'note-btn';
+    element.className = 'svt-map-float-btn';
 
-    element.style.backgroundImage=`url(${noteUrl})`
+    element.innerHTML = `<span class="svt-icon-glyph">${svtIcon('note')}</span>`;
     element.setAttribute('data-text',"Generate update report")
 
     container.appendChild(element);
@@ -300,36 +292,127 @@ function addNoteButtonToPage() {
         }}, 100)
 }
 
+const HIDE_UI_SELECTORS = [
+    '#omnibox-container',
+    '#settings-btn',
+    '#note-btn',
+    '#watermark',
+    '#image-header',
+    '#mwstmm-main',
+    '#titlecard',
+    '#pane',
+    '.S9kvJb',
+    '.widget-image-header-close',
+    '.widget-image-header-scrim',
+    '[jsaction*="ptrdown:ripple.nested"]',
+    '.app-viewcard-strip',
+    '.scene-footer',
+    '.content-container',
+    '.svt-top',
+    '.svt-dates',
+    '.svt-status',
+    '.F63Kk',
+    '.AbwhFc',
+    '.tGgADf',
+    '.e9Chtd',
+    '.Hk4XGb',
+    '.Owrmqf',
+].join(',\n');
+
+const HIDE_UI_CSS = `${HIDE_UI_SELECTORS} {
+display: none !important;
+}`;
+
+let hideUiClosedDrawer = false;
+let hideUiDrawerSyncTimer = 0;
+let hideUiDrawerSyncUntil = 0;
+let hideUiDrawerLastClick = 0;
+
+function mapsDrawerToggleButton() {
+    return document.querySelector('button.yra0jd, button[jsaction*="drawer.close"], button[jsaction*="drawer.open"]');
+}
+
+function mapsDrawerAction() {
+    return mapsDrawerToggleButton()?.getAttribute('jsaction') || '';
+}
+
+function mapsDrawerPaneWidth() {
+    const pane = document.querySelector('.w6VYqd');
+    if (!pane) return 0;
+    const style = getComputedStyle(pane);
+    if (style.display === 'none' || style.visibility === 'hidden') return 0;
+    return pane.getBoundingClientRect().width;
+}
+
+function mapsDrawerIsOpen() {
+    return mapsDrawerPaneWidth() > 8;
+}
+
+function clickMapsDrawerToggle() {
+    const btn = mapsDrawerToggleButton();
+    if (!btn) return;
+    const now = Date.now();
+    if (now - hideUiDrawerLastClick < 400) return;
+    hideUiDrawerLastClick = now;
+    btn.click();
+}
+
+function syncMapsDrawer(wantOpen) {
+    const btn = mapsDrawerToggleButton();
+    if (!btn) return false;
+    const action = mapsDrawerAction();
+    const open = mapsDrawerIsOpen();
+    if (wantOpen) {
+        if (open) return true;
+        if (action.includes('drawer.open')) clickMapsDrawerToggle();
+        return mapsDrawerIsOpen();
+    }
+    if (!open) return true;
+    if (action.includes('drawer.close')) clickMapsDrawerToggle();
+    return false;
+}
+
+function stopHideUiDrawerSync() {
+    if (!hideUiDrawerSyncTimer) return;
+    clearInterval(hideUiDrawerSyncTimer);
+    hideUiDrawerSyncTimer = 0;
+}
+
+function startHideUiDrawerSync(wantOpen) {
+    stopHideUiDrawerSync();
+    hideUiDrawerSyncUntil = Date.now() + 2500;
+    const tick = () => {
+        if (wantOpen) {
+            if (isHidden) {
+                stopHideUiDrawerSync();
+                return;
+            }
+            if (syncMapsDrawer(true) || Date.now() > hideUiDrawerSyncUntil) stopHideUiDrawerSync();
+            return;
+        }
+        if (!isHidden) {
+            stopHideUiDrawerSync();
+            return;
+        }
+        syncMapsDrawer(false);
+    };
+    tick();
+    if (!hideUiDrawerSyncTimer) hideUiDrawerSyncTimer = setInterval(tick, 120);
+}
+
 function toggleElementHidden() {
     if (!isHidden) {
-        cleanStyle = GM_addStyle(`
-#omnibox-container,
-#settings-btn,
-#note-btn,
-#watermark,
-#image-header,
-#mwstmm-main,
-.Hk4XGb,
-.AbwhFc,
-.tGgADf,
-.e9Chtd,
-.widget-image-header-close,
-.widget-image-header-scrim,
-.app-viewcard-strip,
-.scene-footer,
-.content-container,
-.svt-top,
-.svt-dates,
-.svt-status,
-#titlecard,
-#pane {
-display: none !important;
-}
-    `);
+        hideUiClosedDrawer = mapsDrawerIsOpen();
         isHidden = true;
+        if (hideUiClosedDrawer) syncMapsDrawer(false);
+        cleanStyle = GM_addStyle(HIDE_UI_CSS);
+        startHideUiDrawerSync(false);
     } else {
+        stopHideUiDrawerSync();
         cleanStyle.remove();
         isHidden = false;
+        if (hideUiClosedDrawer) startHideUiDrawerSync(true);
+        hideUiClosedDrawer = false;
     }
 }
 

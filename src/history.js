@@ -205,12 +205,12 @@ function persistHistoryState() {
     GM_setValue(HISTORY_STORE_KEY, JSON.stringify({ v: 1, a: table, r: rows }));
 }
 
-function scheduleHistorySave() {
+function scheduleHistorySave(delay) {
     if (historySaveTimer) return;
     historySaveTimer = setTimeout(() => {
         historySaveTimer = 0;
         persistHistoryState();
-    }, 180);
+    }, delay == null ? 180 : delay);
 }
 
 function pruneHistoryState() {
@@ -349,11 +349,18 @@ function touchStreetViewVisit(location, pov) {
         recordStreetViewVisit(location, pov);
         return;
     }
-    rec.heading = historyPov({ heading: pov && pov.heading != null ? pov.heading : rec.heading }).heading;
-    rec.pitch = historyPov({ pitch: pov && pov.pitch != null ? pov.pitch : rec.pitch }).pitch;
-    rec.zoom = historyPov({ zoom: pov && pov.zoom != null ? pov.zoom : rec.zoom }).zoom;
-    rec.seenAt = Date.now();
-    scheduleHistorySave();
+    const heading = historyPov({ heading: pov && pov.heading != null ? pov.heading : rec.heading }).heading;
+    const pitch = historyPov({ pitch: pov && pov.pitch != null ? pov.pitch : rec.pitch }).pitch;
+    const zoom = historyPov({ zoom: pov && pov.zoom != null ? pov.zoom : rec.zoom }).zoom;
+    const now = Date.now();
+    const povChanged = rec.heading !== heading || rec.pitch !== pitch || rec.zoom !== zoom;
+    const seenStale = !rec.seenAt || now - rec.seenAt >= 5000;
+    if (!povChanged && !seenStale) return;
+    rec.heading = heading;
+    rec.pitch = pitch;
+    rec.zoom = zoom;
+    if (seenStale) rec.seenAt = now;
+    scheduleHistorySave(1500);
 }
 
 function setHistoryBookmark(ids, on) {

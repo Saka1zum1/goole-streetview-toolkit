@@ -68,7 +68,7 @@ docs/
 | 模块 | 职责 |
 |---|---|
 | `config.js`、`state.js` | 默认配置、合并迁移、全局状态与 document-start 钩子 |
-| `ui/icons.js` | 统一图标组件：内联 SVG、About 标记和工具栏 Blob URL |
+| `ui/icons.js` | 统一图标：`SVT_SVG` 字典与 `svtIcon(name)` 内联 SVG；描边图标用 `currentColor`，hover 由 CSS 控制 |
 | `history.js` | 街景浏览记录、收藏、LRU 与紧凑持久化 |
 | `ui/settings.js` | 设置面板、分区、快捷键、Pegman 动画、蜗牛及 About（含 Useful tools） |
 | `ui/history.js` | History 列表、搜索、批量操作与下载进度 |
@@ -114,7 +114,9 @@ docs/
 
 Save configuration 仍播放提交高亮动画并更新状态文案，不再自动关闭面板。`.svt-set-deco` 裁剪扫描线等装饰；`svt-set-scan` 仅在面板内从上到下扫过。设置区内 input、select 与自定义下拉触发器文字居中。dangling 预览不显示 Pegman 底部光圈。
 
-Street View overlay 中关闭 Ground arrow 时跳过 `drawElements` 的 `count === 12 || count === 150`；关闭 Ground cross 时跳过 `count === 6`。原理与隐藏 3D 路名相同。
+Street View overlay 中关闭 Ground arrow 时跳过 `drawElements` / `drawElementsInstanced` 的 `count === 12 || count === 150`，以及 `drawArrays` 的 `count === 50`（圆盘）和 `count === 6`（箭头）。
+
+关闭 Ground cross 时，索引绘制保留 `count === 6` 的判断。非索引绘制通过 `useProgram` 跟踪每个 WebGL 上下文的当前程序，按 `vert`、`matrixClipFromModel` 和 `color` 识别地面导航程序并缓存结果。只跳过该程序的 `drawArrays` / `drawArraysInstanced` 中从 0 开始的四顶点 `TRIANGLE_FAN`（叉号及阴影），不依赖缓冲区字节数。
 
 面板默认宽度 `min(920px, 视口)`，打开时默认显示 **Core** 分区。右侧、底边和右下角可拖动调整宽高，尺寸写入 `SVT_SET_SIZE`。导航上方有设置搜索框：关键词与分区 `data-section`、导航按钮文字或分区 `h3` 标题匹配时，切换到该分区并显示其下全部配置项（不做字段过滤）；否则按标签文字过滤字段并跳转到首个匹配分区。控件沿用设置面板深色 HUD 风格。`.svt-set-pegman` 放在标题栏左侧，避免与导航和 History 列表重叠。标题栏不再放置罗盘装饰。
 
@@ -154,7 +156,7 @@ Street View overlay 中关闭 Ground arrow 时跳过 `drawElements` 的 `count =
 
 ### 6.3 History
 
-`boot.js` 在全景元数据就绪后调用 `recordStreetViewVisit()`；同一 pano 停留期间用 `touchStreetViewVisit()` 更新朝向和最近浏览时间。记录以 panoId 为键，同时用 lat/lng 小数点后前五位判定同一地点。
+`boot.js` 在全景元数据就绪后调用 `recordStreetViewVisit()`；同一 pano 停留期间用 `touchStreetViewVisit()` 更新朝向。朝向未变时最多每 5 秒刷新一次最近浏览时间，写盘合并到 1.5 秒，避免 200 ms 轮询反复序列化整份历史。记录以 panoId 为键，同时用 lat/lng 小数点后前五位判定同一地点。
 
 持久化只保留 lat/lng、heading/pitch/zoom、region、locality、seenAt、bookAt、全景宽高、panoType、年月。同一 panoId，或 lat/lng 小数点后前五位完全相同，都只保留一条。加载、列出、写入时都会去重并写回存储，POV 取最近一次。经纬度先按 1e6 收成整数，再取前五位小数做地点键，避免浮点误差漏判。角度按 100 缩放，时间存秒。地址写入 intern 表，重复地名只存一份。缩略图不落盘，按最后浏览的 heading/pitch/zoom 请求 thumbnail；缺少或非法 POV 时使用 heading `0`、pitch `0`、zoom `0`。缩略图以 `.svt-hist-thumb` 铺在行内，失败后再用默认 POV 重试。
 
@@ -168,7 +170,7 @@ Seen 按最近浏览时间倒序，并按 Today / Yesterday / 日期分组。超
 
 Integration 的 MMA API key 提供 eye open/close SVG 切换。脚本启动后若已保存有效 API key，`boot.js` 调用 `prefetchMmaMaps()` 预取地图列表。About 分区包含脚本版本、作者、许可证、平台及项目、Greasy Fork、Discord 链接；项目链接指向 `https://github.com/Saka1zum1/goole-streetview-toolkit/`。About 卡片下方列出 Useful tools & sites。About 图标由 `aboutIconSvg()` / `svtIcon()` 提供 magnifier、GitHub、Greasy Fork 和 Discord SVG；magnifier logo 使用浅色底座，外部链接保留统一图标与文字布局。
 
-设置页、History 与 About 图标都走 `svtIcon()`。General 与 Core 分区使用齿轮图标；General 分组标题分别使用 chronograph、measure、data、animation、overlay、coverage 图标。Integration 使用拼图轮廓图标。预览页与设置面板内的按钮 SVG 在按钮格子中水平垂直居中。
+全部 UI 图标经 `svtIcon(name)` 注入 DOM；街景浮层按钮使用 `.svt-icon-glyph`，标题栏日历/下载使用 `.svt-titlecard-icon-btn` 的 `color` 过渡实现 hover。图标键名在 `SVT_SVG`。General 与 Core 分区使用齿轮图标；General 分组标题分别使用 chronograph、measure、data、animation、overlay、coverage 图标。Integration 使用拼图轮廓图标。预览页与设置面板内的按钮 SVG 在按钮格子中水平垂直居中。
 
 ### 6.5 Copy metadata
 
@@ -180,6 +182,7 @@ Keybinds 中 `copyMeta` 默认 `R`。General 用下拉选择其中一个字段�
 - `openMma`：默认 `M`，打开 Save to Map Making 面板。
 - `exactTime`：默认 `T`，执行与日历按钮相同的精确拍摄时间查询。
 - `copyMeta`：默认 `R`。
+- `hideUi`：默认 `H`。隐藏界面时若侧栏打开则触发 Maps 的 `drawer.close`，并在界面保持隐藏期间按 `.w6VYqd` 的可见宽度重试收起；恢复时再展开。搜索框、标题卡、小地图与工具按钮等其余 chrome 仍用 CSS 隐藏。
 
 ## 7. 弹窗与下载面板
 

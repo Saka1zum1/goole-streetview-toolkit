@@ -8,12 +8,12 @@ const historyDownloadJob = {
 function historyPaneHtml() {
     return `
         <section class="svt-set-pane" data-pane="history">
-            <h3>${settingsIcon('history')}<span>History</span></h3>
+            <h3>${svtIcon('history')}<span>History</span></h3>
             <div class="svt-hist-tabs">
                 <button type="button" class="is-active" data-hist-tab="seen">Seen</button>
                 <button type="button" data-hist-tab="bookmark">Bookmark</button>
             </div>
-            <label class="svt-hist-search">${historyIcon('search')}<input id="svt-hist-query" type="search" placeholder="Filter by address"></label>
+            <label class="svt-hist-search">${svtIcon('search')}<input id="svt-hist-query" type="search" placeholder="Filter by address"></label>
             <div class="svt-hist-toolbar">
                 <span class="svt-hist-count" id="svt-hist-count">0 selected</span>
                 <button type="button" data-hist-act="all">Select all</button>
@@ -145,17 +145,17 @@ function historyRowHtml(rec, kind) {
     const time = formatHistoryTime(kind === 'bookmark' ? rec.bookAt : rec.seenAt);
     const starOn = rec.bookAt ? ' is-on' : '';
     const actions = kind === 'bookmark'
-        ? `<button type="button" data-hist-row="enter" title="Enter">${historyIcon('enter')}</button>
-           <button type="button" data-hist-row="copy" title="Copy short link">${historyIcon('copy')}</button>
-           <button type="button" data-hist-row="upload" title="Upload to Map Making">${historyIcon('upload')}</button>
-           <button type="button" data-hist-row="download" title="Download panorama">${historyIcon('download')}</button>
-           <button type="button" data-hist-row="delete" title="Delete">${historyIcon('trash')}</button>`
-        : `<button type="button" data-hist-row="enter" title="Enter">${historyIcon('enter')}</button>
-           <button type="button" data-hist-row="copy" title="Copy short link">${historyIcon('copy')}</button>
-           <button type="button" data-hist-row="upload" title="Upload to Map Making">${historyIcon('upload')}</button>
-           <button type="button" data-hist-row="download" title="Download panorama">${historyIcon('download')}</button>
-           <button type="button" data-hist-row="bookmark" class="svt-hist-star${starOn}" title="Bookmark">${historyIcon('star')}</button>
-           <button type="button" data-hist-row="delete" title="Delete">${historyIcon('trash')}</button>`;
+        ? `<button type="button" data-hist-row="enter" title="Enter">${svtIcon('enter')}</button>
+           <button type="button" data-hist-row="copy" title="Copy short link">${svtIcon('copy')}</button>
+           <button type="button" data-hist-row="upload" title="Upload to Map Making">${svtIcon('upload')}</button>
+           <button type="button" data-hist-row="download" title="Download panorama">${svtIcon('download')}</button>
+           <button type="button" data-hist-row="delete" title="Delete">${svtIcon('trash')}</button>`
+        : `<button type="button" data-hist-row="enter" title="Enter">${svtIcon('enter')}</button>
+           <button type="button" data-hist-row="copy" title="Copy short link">${svtIcon('copy')}</button>
+           <button type="button" data-hist-row="upload" title="Upload to Map Making">${svtIcon('upload')}</button>
+           <button type="button" data-hist-row="download" title="Download panorama">${svtIcon('download')}</button>
+           <button type="button" data-hist-row="bookmark" class="svt-hist-star${starOn}" title="Bookmark">${svtIcon('star')}</button>
+           <button type="button" data-hist-row="delete" title="Delete">${svtIcon('trash')}</button>`;
     return `<article class="svt-hist-row" data-id="${rec.id}">
         <img class="svt-hist-thumb" alt="" src="${historyThumbUrl(rec)}" data-fallback="${historyThumbUrl(rec, true)}">
         <div class="svt-hist-meta">

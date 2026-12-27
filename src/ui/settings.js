@@ -399,26 +399,26 @@ function showSettingsPopup() {
                     <h2 id="svt-set-title">Configuration</h2>
                 </div>
                 <div class="svt-set-status"><i></i><span>Link stable</span></div>
-                <button type="button" class="svt-set-close" data-act="close" aria-label="Close settings">${settingsIcon('close')}</button>
+                <button type="button" class="svt-set-close" data-act="close" aria-label="Close settings">${svtIcon('close')}</button>
             </header>
             <div class="svt-set-body">
                 <nav class="svt-set-nav" aria-label="Settings sections">
-                    <label class="svt-set-find">${settingsIcon('search')}<input id="svt-set-find" type="search" placeholder="Find a setting"></label>
-                    <button type="button" class="is-active" data-section="core">${settingsIcon('core')}<span>Core</span></button>
-                    <button type="button" data-section="chronograph">${settingsIcon('chronograph')}<span>Chronograph</span></button>
-                    <button type="button" data-section="measure">${settingsIcon('measure')}<span>Measure</span></button>
-                    <button type="button" data-section="data">${settingsIcon('data')}<span>Data</span></button>
-                    <button type="button" data-section="animation">${settingsIcon('animation')}<span>Animation</span></button>
-                    <button type="button" data-section="overlay">${settingsIcon('visibility')}<span>Visibility</span></button>
-                    <button type="button" data-section="coverage">${settingsIcon('coverage')}<span>Map</span></button>
-                    <button type="button" data-section="history">${settingsIcon('history')}<span>History</span></button>
-                    <button type="button" data-section="integration">${settingsIcon('integration')}<span>Integration</span></button>
-                    <button type="button" data-section="keybinds">${settingsIcon('keybinds')}<span>Keybinds</span></button>
-                    <button type="button" data-section="about">${settingsIcon('about')}<span>About</span></button>
+                    <label class="svt-set-find">${svtIcon('search')}<input id="svt-set-find" type="search" placeholder="Find a setting"></label>
+                    <button type="button" class="is-active" data-section="core">${svtIcon('core')}<span>Core</span></button>
+                    <button type="button" data-section="chronograph">${svtIcon('chronograph')}<span>Chronograph</span></button>
+                    <button type="button" data-section="measure">${svtIcon('measure')}<span>Measure</span></button>
+                    <button type="button" data-section="data">${svtIcon('data')}<span>Data</span></button>
+                    <button type="button" data-section="animation">${svtIcon('animation')}<span>Animation</span></button>
+                    <button type="button" data-section="overlay">${svtIcon('visibility')}<span>Visibility</span></button>
+                    <button type="button" data-section="coverage">${svtIcon('coverage')}<span>Map</span></button>
+                    <button type="button" data-section="history">${svtIcon('history')}<span>History</span></button>
+                    <button type="button" data-section="integration">${svtIcon('integration')}<span>Integration</span></button>
+                    <button type="button" data-section="keybinds">${svtIcon('keybinds')}<span>Keybinds</span></button>
+                    <button type="button" data-section="about">${svtIcon('about')}<span>About</span></button>
                 </nav>
                 <div class="svt-set-main">
                     <section class="svt-set-pane" data-pane="chronograph">
-                        <h3>${settingsIcon('chronograph')}<span>Chronograph</span></h3>
+                        <h3>${svtIcon('chronograph')}<span>Chronograph</span></h3>
                         <label>Date format<select id="svt-set-date">
                             <option value="0">Default (locale)</option>
                             <option value="1">yyyy-mm-dd</option>
@@ -436,7 +436,7 @@ function showSettingsPopup() {
                         <label>Accuracy (seconds)<input id="svt-set-accuracy" type="number" min="1" max="60" step="1"></label>
                     </section>
                     <section class="svt-set-pane" data-pane="measure">
-                        <h3>${settingsIcon('measure')}<span>Measure</span></h3>
+                        <h3>${svtIcon('measure')}<span>Measure</span></h3>
                         <label>Search radius (meters)<input id="svt-set-radius" type="number" min="5" max="200" step="1"></label>
                         <label>Length units<select id="svt-set-units">
                             <option value="METERS">Meters</option>
@@ -444,7 +444,7 @@ function showSettingsPopup() {
                         </select></label>
                     </section>
                     <section class="svt-set-pane" data-pane="data">
-                        <h3>${settingsIcon('data')}<span>Data</span></h3>
+                        <h3>${svtIcon('data')}<span>Data</span></h3>
                         <label>History max locations<input id="svt-set-hist-max" type="number" min="10" max="5000" step="1"></label>
                         <label>History max age<select id="svt-set-hist-age">
                             <option value="0">Unlimited</option>
@@ -468,7 +468,7 @@ function showSettingsPopup() {
                         </select></label>
                     </section>
                     <section class="svt-set-pane" data-pane="animation">
-                        <h3>${settingsIcon('animation')}<span>Animation</span></h3>
+                        <h3>${svtIcon('animation')}<span>Animation</span></h3>
                         <label>Pegman rotate speed<select id="svt-set-peg-rotate">
                             <option value="0.5">0.5×</option>
                             <option value="1">1×</option>
@@ -496,7 +496,7 @@ function showSettingsPopup() {
                         <label class="svt-set-row">Keep snail position<span class="svt-set-switch"><input id="svt-set-snail-keep" type="checkbox"><i></i></span></label>
                     </section>
                     <section class="svt-set-pane" data-pane="overlay">
-                        <h3>${settingsIcon('visibility')}<span>Street View overlay</span></h3>
+                        <h3>${svtIcon('visibility')}<span>Street View overlay</span></h3>
                         <label class="svt-set-row">Road name labels<span class="svt-set-switch"><input id="svt-set-labels" type="checkbox"><i></i></span></label>
                         <label class="svt-set-row">3D road name labels<span class="svt-set-switch"><input id="svt-set-labels-3d" type="checkbox"><i></i></span></label>
                         <label class="svt-set-row">Points of interest<span class="svt-set-switch"><input id="svt-set-poi" type="checkbox"><i></i></span></label>
@@ -504,7 +504,7 @@ function showSettingsPopup() {
                         <label class="svt-set-row">Ground cross<span class="svt-set-switch"><input id="svt-set-ground-cross" type="checkbox"><i></i></span></label>
                     </section>
                     <section class="svt-set-pane" data-pane="coverage">
-                        <h3>${settingsIcon('coverage')}<span>Map overlay</span></h3>
+                        <h3>${svtIcon('coverage')}<span>Map overlay</span></h3>
                         <label class="svt-set-row">Unofficial coverage<span class="svt-set-switch"><input id="svt-set-unofficial" type="checkbox"><i></i></span></label>
                         <label>Coverage preference<select id="svt-set-coverage">
                             <option value="0">Default</option>
@@ -525,7 +525,7 @@ function showSettingsPopup() {
                         <label>Pegman<select id="svt-set-pegman"></select></label>
                     </section>
                     <section class="svt-set-pane is-active" data-pane="core">
-                        <h3>${settingsIcon('core')}<span>Core</span></h3>
+                        <h3>${svtIcon('core')}<span>Core</span></h3>
                         <p class="svt-set-core-note">Turn off services that wrap map workers, poll every panorama, or keep extra viewers alive. Changes apply after Save.</p>
                         <label class="svt-set-row">Coverage line filter<span class="svt-set-switch"><input id="svt-set-core-filter" type="checkbox"><i></i></span></label>
                         <label class="svt-set-row">Coverage line style customizer<span class="svt-set-switch"><input id="svt-set-core-style" type="checkbox"><i></i></span></label>
@@ -542,8 +542,8 @@ function showSettingsPopup() {
                     </section>
                     ${historyPaneHtml()}
                     <section class="svt-set-pane" data-pane="integration">
-                        <h3>${settingsIcon('integration')}<span>Integration</span></h3>
-                        <label>MapMaking API key<span class="svt-set-api-field"><input id="svt-set-api" type="password" autocomplete="off" placeholder="Enter your API key"><button type="button" class="svt-set-api-toggle" aria-label="Show API key" aria-pressed="false">${settingsIcon('eyeClosed')}</button></span></label>
+                        <h3>${svtIcon('integration')}<span>Integration</span></h3>
+                        <label>MapMaking API key<span class="svt-set-api-field"><input id="svt-set-api" type="password" autocomplete="off" placeholder="Enter your API key"><button type="button" class="svt-set-api-toggle" aria-label="Show API key" aria-pressed="false">${svtIcon('eyeClosed')}</button></span></label>
                         <label>Recent maps to show<input id="svt-set-recent" type="number" min="1" max="10" step="1"></label>
                         <label class="svt-set-row">Full update types check<span class="svt-set-switch"><input id="svt-set-fullcheck" type="checkbox"><i></i></span></label>
                         <label>Nearby update check<select id="svt-set-nearby">
@@ -559,7 +559,7 @@ function showSettingsPopup() {
                         <label class="svt-set-row">Fallback to OSM address<span class="svt-set-switch"><input id="svt-set-osm" type="checkbox"><i></i></span></label>
                     </section>
                     <section class="svt-set-pane" data-pane="keybinds">
-                        <h3>${settingsIcon('keybinds')}<span>Keybinds</span></h3>
+                        <h3>${svtIcon('keybinds')}<span>Keybinds</span></h3>
                         ${KEYBIND_ACTIONS.map((action) => `
                         <label class="svt-set-row svt-set-bindrow">${action.label}
                             <span class="svt-set-bind">
@@ -569,9 +569,9 @@ function showSettingsPopup() {
                         </label>`).join('')}
                     </section>
                     <section class="svt-set-pane" data-pane="about">
-                        <h3>${settingsIcon('about')}<span>About</span></h3>
+                        <h3>${svtIcon('about')}<span>About</span></h3>
                         <article class="svt-set-about-card">
-                            <span class="svt-set-about-logo">${aboutIconSvg('magnifier')}</span>
+                            <span class="svt-set-about-logo">${svtIcon('magnifier')}</span>
                             <div class="svt-set-about-title">Google Street View Toolkit</div>
                             <div class="svt-set-about-version">Version ${(typeof GM_info !== 'undefined' && GM_info.script && GM_info.script.version) || '3.0.3.1'}</div>
                             <div class="svt-set-about-desc">Tools for exploring and enhancing Google Street View.</div>
@@ -583,13 +583,13 @@ function showSettingsPopup() {
                             </dl>
                             <div class="svt-set-about-divider"></div>
                             <div class="svt-set-about-links">
-                                <a href="https://github.com/Saka1zum1/goole-streetview-toolkit/" target="_blank" rel="noopener noreferrer">${aboutIconSvg('github')}<span>GitHub</span></a>
-                                <a href="https://greasyfork.org/users/en/scripts/497741" target="_blank" rel="noopener noreferrer">${aboutIconSvg('greasyfork')}<span>Greasy Fork</span></a>
-                                <a href="https://discord.gg/KBr4aJCaFe" target="_blank" rel="noopener noreferrer">${aboutIconSvg('discord')}<span>Discord</span></a>
+                                <a href="https://github.com/Saka1zum1/goole-streetview-toolkit/" target="_blank" rel="noopener noreferrer">${svtIcon('github')}<span>GitHub</span></a>
+                                <a href="https://greasyfork.org/users/en/scripts/497741" target="_blank" rel="noopener noreferrer">${svtIcon('greasyfork')}<span>Greasy Fork</span></a>
+                                <a href="https://discord.gg/KBr4aJCaFe" target="_blank" rel="noopener noreferrer">${svtIcon('discord')}<span>Discord</span></a>
                             </div>
                             <div class="svt-set-about-footer">Made for the Virtual Streets community</div>
                         </article>
-                        <h3>${settingsIcon('tools')}<span>Useful tools &amp; sites</span></h3>
+                        <h3>${svtIcon('tools')}<span>Useful tools &amp; sites</span></h3>
                         ${[
                             ['https://github.com/Saka1zum1/mma','https://raw.githubusercontent.com/Saka1zum1/mma/master/app/src-tauri/icons/32x32.png','Local Map Making App','A local-first desktop alternative to map-making.app.'],
                             ['https://various-map-gen.vercel.app/','https://various-map-gen.vercel.app/favicon.ico','Various Map Generator','GeoGuessr map generator. Supports almost every mainstream Street View provider.'],
@@ -642,7 +642,7 @@ function showSettingsPopup() {
             apiInput.type = show ? 'text' : 'password';
             apiToggle.setAttribute('aria-pressed', show ? 'true' : 'false');
             apiToggle.setAttribute('aria-label', show ? 'Hide API key' : 'Show API key');
-            apiToggle.innerHTML = settingsIcon(show ? 'eyeOpen' : 'eyeClosed');
+            apiToggle.innerHTML = svtIcon(show ? 'eyeOpen' : 'eyeClosed');
         });
     }
     startSettingsPegman(root);
@@ -725,7 +725,7 @@ function bindSettingsFieldReset(root) {
         btn.dataset.resetField = el.id;
         btn.hidden = true;
         btn.title = 'Reset';
-        btn.innerHTML = settingsIcon('reload');
+        btn.innerHTML = svtIcon('reload');
         host.appendChild(btn);
     });
     const sync = () => {
@@ -1005,13 +1005,17 @@ const SVT_SNAIL_IMAGE_DEFAULT = 'https://cdn.discordapp.com/emojis/9856798749099
 const SVT_SNAIL_IMAGE_SMALLCAM = 'https://cdn.discordapp.com/emojis/1586396255192485961.webp';
 const SVT_SNAIL_IMAGE_GEN4TREKKER = 'https://cdn.discordapp.com/emojis/1586397102882295850.webp';
 const SVT_SNAIL_IMAGE_BADCAM = 'https://cdn.discordapp.com/emojis/1586409600952049765.webp';
-const SVT_SNAIL_IMAGE_GEN3 = 'https://cdn.discordapp.com/emojis/776223996224077844.webp';
+const SVT_SNAIL_IMAGE_GEN3 = 'https://cdn.discordapp.com/emojis/1586409645302612128.webp';
+const SVT_SNAIL_IMAGE_GEN2 = 'https://cdn.discordapp.com/emojis/1586576048026288322.webp';
+const SVT_SNAIL_IMAGE_GEN1 = 'https://cdn.discordapp.com/emojis/1586576098223718513.webp';
 
 function settingsSnailImageUrl(camera) {
     if (camera === 'smallcam') return SVT_SNAIL_IMAGE_SMALLCAM;
     if (camera === 'gen4trekker') return SVT_SNAIL_IMAGE_GEN4TREKKER;
     if (camera === 'BadCam') return SVT_SNAIL_IMAGE_BADCAM;
     if (camera === 'Gen3') return SVT_SNAIL_IMAGE_GEN3;
+    if (camera === 'Gen2') return SVT_SNAIL_IMAGE_GEN2;
+    if (camera === 'Gen1') return SVT_SNAIL_IMAGE_GEN1;
     return SVT_SNAIL_IMAGE_DEFAULT;
 }
 

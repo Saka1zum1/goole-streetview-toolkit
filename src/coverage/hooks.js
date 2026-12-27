@@ -852,26 +852,59 @@ function installStereoRoadLabelHook() {
         if (stereoShadowBuf) stereoShadowBuf.set(buf, { off: off, hit: hit });
         return hit;
     };
+    const currentPrograms = new WeakMap();
+    const groundPrograms = new WeakMap();
+    const isGroundCrossFan = (gl, mode, first, count) => {
+        // The cross and its shadow use four-vertex fans; the same program draws
+        // the navigation disc and chevron with 50 and 6 vertices respectively.
+        if (mode !== gl.TRIANGLE_FAN || first !== 0 || count !== 4) return false;
+        const program = currentPrograms.get(gl) || gl.getParameter(gl.CURRENT_PROGRAM);
+        if (!program) return false;
+        if (!groundPrograms.has(program)) {
+            const match = gl.getAttribLocation(program, 'vert') >= 0
+                && gl.getUniformLocation(program, 'matrixClipFromModel') !== null
+                && gl.getUniformLocation(program, 'color') !== null;
+            groundPrograms.set(program, match);
+        }
+        return groundPrograms.get(program);
+    };
     const patchChevron = (proto) => {
         if (!proto || proto.__svtStereoRoadChevronHooked) return;
+        const origUseProgram = proto.useProgram;
+        if (typeof origUseProgram === 'function') {
+            proto.useProgram = function(program) {
+                const result = origUseProgram.apply(this, arguments);
+                currentPrograms.set(this, program);
+                return result;
+            };
+        }
         const wrap = (name) => {
             const orig = proto[name];
             if (typeof orig !== 'function') return;
             proto[name] = function() {
                 try {
-                    const count = arguments[1];
-                    if (roadNameLabels3dHidden()) {
+                    const isArrays = name.indexOf('drawArrays') === 0;
+                    const count = isArrays ? arguments[2] : arguments[1];
+                    if (roadNameLabels3dHidden() && !isArrays) {
                         if (count === 1950 || count === 1962) return;
                         if (isStereoRoadArrowShadowDraw(this, count, arguments[2], arguments[3])) return;
                     }
-                    if (groundArrowHidden() && (count === 12 || count === 150)) return;
-                    if (groundCrossHidden() && count === 6) return;
+                    if (groundArrowHidden()) {
+                        if (!isArrays && (count === 12 || count === 150)) return;
+                        if (isArrays && (count === 50 || count === 6)) return;
+                    }
+                    if (groundCrossHidden()) {
+                        if (!isArrays && count === 6) return;
+                        if (isArrays && isGroundCrossFan(this, arguments[0], arguments[1], count)) return;
+                    }
                 } catch (e) {}
                 return orig.apply(this, arguments);
             };
         };
         wrap('drawElements');
         wrap('drawElementsInstanced');
+        wrap('drawArrays');
+        wrap('drawArraysInstanced');
         try {
             Object.defineProperty(proto, '__svtStereoRoadChevronHooked', { value: true });
         } catch (e) {

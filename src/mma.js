@@ -1,5 +1,5 @@
 const STREETVIEW_PAGE_HOST = '.UL7Qtf';
-const MAPS_SIDE_PANEL = '.S9kvJb ';
+const MAPS_SIDE_PANEL = '.S9kvJb';
 
 function defaultState() {
     return {
@@ -353,8 +353,9 @@ function addSettingsButtonToPage() {
     const element = document.createElement('div');
 
     element.id = 'settings-btn';
+    element.className = 'svt-map-float-btn';
 
-    element.style.backgroundImage=`url(${settingUrl})`
+    element.innerHTML = `<span class="svt-icon-glyph">${svtIcon('setting')}</span>`;
     element.setAttribute('data-text',"Settings")
 
     container.appendChild(element);

@@ -32,7 +32,7 @@
 // @description:ar     وقت التصوير | تنزيل البانوراما | السجل | نسخ بيانات وصفية | استيراد MMA
 // @description:pt-BR  Hora exata | Baixar panoramas | Histórico | Copiar metadados | Importar MMA
 // @namespace    https://greasyfork.org/users/1179204
-// @version      3.0.4
+// @version      3.0.4.1
 // @author       KaKa
 // @license      MIT
 // @include      *://maps.google.com/*
@@ -293,78 +293,59 @@ function loadMergedConfig() {
     return merged;
 }
 
-function svgToUrl(svgText) {
-    const svgBlob = new Blob([svgText], {type: 'image/svg+xml'});
-    const svgUrl = URL.createObjectURL(svgBlob);
-    return svgUrl;
+const SVT_FLOAT_ICON_STROKE = 1.5;
+
+function strokePaths(paths, fill, strokeWidth) {
+    const f = fill === undefined ? 'none' : fill;
+    const sw = strokeWidth === undefined ? '1.7' : String(strokeWidth);
+    return `<svg viewBox="0 0 24 24" fill="${f}" stroke="currentColor" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths}</svg>`;
 }
 
-const dateSvg=`<svg width="22px" height="22px" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" stroke="#9AA0a6"><g id="SVGRepo_bgCarrier" stroke-width="0"></g><g id="SVGRepo_tracerCarrier" stroke-linecap="round" stroke-linejoin="round"></g><g id="SVGRepo_iconCarrier"> <g id="Calendar / Calendar_Days"> <path id="Vector" d="M8 4H7.2002C6.08009 4 5.51962 4 5.0918 4.21799C4.71547 4.40973 4.40973 4.71547 4.21799 5.0918C4 5.51962 4 6.08009 4 7.2002V8M8 4H16M8 4V2M16 4H16.8002C17.9203 4 18.4796 4 18.9074 4.21799C19.2837 4.40973 19.5905 4.71547 19.7822 5.0918C20 5.5192 20 6.07899 20 7.19691V8M16 4V2M4 8V16.8002C4 17.9203 4 18.4801 4.21799 18.9079C4.40973 19.2842 4.71547 19.5905 5.0918 19.7822C5.5192 20 6.07899 20 7.19691 20H16.8031C17.921 20 18.48 20 18.9074 19.7822C19.2837 19.5905 19.5905 19.2842 19.7822 18.9079C20 18.4805 20 17.9215 20 16.8036V8M4 8H20M16 16H16.002L16.002 16.002L16 16.002V16ZM12 16H12.002L12.002 16.002L12 16.002V16ZM8 16H8.002L8.00195 16.002L8 16.002V16ZM16.002 12V12.002L16 12.002V12H16.002ZM12 12H12.002L12.002 12.002L12 12.002V12ZM8 12H8.002L8.00195 12.002L8 12.002V12Z" stroke="#9AA0a6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path> </g> </g></svg>`
-const date_Svg=`<svg width="22px" height="22px" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><g id="SVGRepo_bgCarrier" stroke-width="0"></g><g id="SVGRepo_tracerCarrier" stroke-linecap="round" stroke-linejoin="round"></g><g id="SVGRepo_iconCarrier"> <g id="Calendar / Calendar_Days"> <path id="Vector" d="M8 4H7.2002C6.08009 4 5.51962 4 5.0918 4.21799C4.71547 4.40973 4.40973 4.71547 4.21799 5.0918C4 5.51962 4 6.08009 4 7.2002V8M8 4H16M8 4V2M16 4H16.8002C17.9203 4 18.4796 4 18.9074 4.21799C19.2837 4.40973 19.5905 4.71547 19.7822 5.0918C20 5.5192 20 6.07899 20 7.19691V8M16 4V2M4 8V16.8002C4 17.9203 4 18.4801 4.21799 18.9079C4.40973 19.2842 4.71547 19.5905 5.0918 19.7822C5.5192 20 6.07899 20 7.19691 20H16.8031C17.921 20 18.48 20 18.9074 19.7822C19.2837 19.5905 19.5905 19.2842 19.7822 18.9079C20 18.4805 20 17.9215 20 16.8036V8M4 8H20M16 16H16.002L16.002 16.002L16 16.002V16ZM12 16H12.002L12.002 16.002L12 16.002V16ZM8 16H8.002L8.00195 16.002L8 16.002V16ZM16.002 12V12.002L16 12.002V12H16.002ZM12 12H12.002L12.002 12.002L12 12.002V12ZM8 12H8.002L8.00195 12.002L8 12.002V12Z" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path> </g> </g></svg>`
-const iconSvg=`<svg width="22px" height="22px" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><g id="SVGRepo_bgCarrier" stroke-width="0"></g><g id="SVGRepo_tracerCarrier" stroke-linecap="round" stroke-linejoin="round"></g><g id="SVGRepo_iconCarrier"> <g id="Interface / Download"> <path id="Vector" d="M6 21H18M12 3V17M12 17L17 12M12 17L7 12" stroke="#9AA0a6" stroke-width="2.16" stroke-linecap="round" stroke-linejoin="round"></path> </g> </g></svg>`
-const icon_Svg=`<svg width="22px" height="22px" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><g id="SVGRepo_bgCarrier" stroke-width="0"></g><g id="SVGRepo_tracerCarrier" stroke-linecap="round" stroke-linejoin="round"></g><g id="SVGRepo_iconCarrier"> <g id="Interface / Download"> <path id="Vector" d="M6 21H18M12 3V17M12 17L17 12M12 17L7 12" stroke="#ffffff" stroke-width="2.16" stroke-linecap="round" stroke-linejoin="round"></path> </g> </g></svg>`
-const saveSvg=`<svg width="20px" height="20px" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><g id="SVGRepo_bgCarrier" stroke-width="0"></g><g id="SVGRepo_tracerCarrier" stroke-linecap="round" stroke-linejoin="round"></g><g id="SVGRepo_iconCarrier"> <path d="M17 9.00195C19.175 9.01406 20.3529 9.11051 21.1213 9.8789C22 10.7576 22 12.1718 22 15.0002V16.0002C22 18.8286 22 20.2429 21.1213 21.1215C20.2426 22.0002 18.8284 22.0002 16 22.0002H8C5.17157 22.0002 3.75736 22.0002 2.87868 21.1215C2 20.2429 2 18.8286 2 16.0002L2 15.0002C2 12.1718 2 10.7576 2.87868 9.87889C3.64706 9.11051 4.82497 9.01406 7 9.00195" stroke="#FFFFFF" stroke-width="1.5" stroke-linecap="round"></path> <path d="M12 15L12 2M12 2L15 5.5M12 2L9 5.5" stroke="#FFFFFF" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"></path> </g></svg>`
-const noteSvg=`<svg fill="#FFFFFF" width="24px" height="24px" viewBox="0 0 256 256" id="Flat" xmlns="http://www.w3.org/2000/svg"><g id="SVGRepo_bgCarrier" stroke="#FFFFFF" stroke-width="5"></g><g id="SVGRepo_tracerCarrier" stroke-linecap="round" stroke-linejoin="round"></g><g id="SVGRepo_iconCarrier"> <path d="M226.82813,61.17163l-32-31.99976a3.99854,3.99854,0,0,0-5.65625,0l-96,95.99976A4.00065,4.00065,0,0,0,92,128v32a4.0002,4.0002,0,0,0,4,4h32a4,4,0,0,0,2.82813-1.17139l96-96.00024A3.99913,3.99913,0,0,0,226.82813,61.17163ZM126.34277,156H100V129.65674l68.00012-68,26.343,26.34277Zm73.65686-73.65674L173.65662,56,192,37.65674,218.34277,64ZM220,120v88a12.01343,12.01343,0,0,1-12,12H48a12.01343,12.01343,0,0,1-12-12V48A12.01343,12.01343,0,0,1,48,36h88a4,4,0,0,1,0,8H48a4.00427,4.00427,0,0,0-4,4V208a4.00427,4.00427,0,0,0,4,4H208a4.00427,4.00427,0,0,0,4-4V120a4,4,0,0,1,8,0Z"></path> </g></svg>`
-const settingSvg=`<svg fill="#ffffff" width="20px" height="20px" viewBox="0 0 30 30" xmlns="http://www.w3.org/2000/svg" stroke="#ffffff"><g id="SVGRepo_bgCarrier" stroke-width="0"></g><g id="SVGRepo_tracerCarrier" stroke-linecap="round" stroke-linejoin="round"></g><g id="SVGRepo_iconCarrier"><path d="M13.5 0c-.822 0-1.5.678-1.5 1.5v1.965c-1.068.275-2.088.695-3.04 1.25l-1.28-1.28c-.582-.58-1.54-.58-2.123 0l-2.12 2.122c-.583.582-.583 1.54 0 2.123l1.282 1.283c-.56.95-.984 1.97-1.263 3.037H1.5c-.822 0-1.5.678-1.5 1.5v3c0 .822.678 1.5 1.5 1.5h1.965c.275 1.068.695 2.088 1.25 3.04l-1.28 1.28c-.58.582-.58 1.54 0 2.123l2.122 2.12c.582.583 1.54.583 2.123 0l1.283-1.282c.95.56 1.97.984 3.037 1.263V28.5c0 .822.678 1.5 1.5 1.5h3c.822 0 1.5-.678 1.5-1.5v-1.965c1.068-.275 2.088-.695 3.04-1.25l1.28 1.28c.582.58 1.54.58 2.123 0l2.12-2.122c.583-.582.583-1.54 0-2.123l-1.282-1.283c.56-.95.984-1.97 1.263-3.037H28.5c.822 0 1.5-.678 1.5-1.5v-3c0-.822-.678-1.5-1.5-1.5h-1.965c-.275-1.068-.695-2.088-1.25-3.04l1.28-1.28c.58-.582.58-1.54 0-2.123l-2.122-2.12c-.582-.583-1.54-.583-2.123 0l-1.283 1.282c-.95-.56-1.97-.984-3.037-1.263V1.5c0-.822-.678-1.5-1.5-1.5h-3zm0 1h3c.286 0 .5.214.5.5v2.283a.5.5 0 0 0 .39.488c1.243.28 2.428.77 3.503 1.455a.5.5 0 0 0 .62-.07l1.514-1.512c.202-.202.508-.202.71 0l2.12 2.12c.202.202.202.508 0 .71L24.35 8.48a.5.5 0 0 0-.07.622c.68 1.076 1.167 2.262 1.44 3.505a.5.5 0 0 0 .49.393h2.29c.286 0 .5.214.5.5v3c0 .286-.214.5-.5.5h-2.283a.5.5 0 0 0-.488.39c-.28 1.243-.77 2.428-1.455 3.503a.5.5 0 0 0 .07.62l1.512 1.514c.202.202.202.508 0 .71l-2.12 2.12c-.202.202-.508.202-.71 0L21.52 24.35a.5.5 0 0 0-.622-.07c-1.076.68-2.262 1.167-3.505 1.44a.5.5 0 0 0-.393.49v2.29c0 .286-.214.5-.5.5h-3c-.286 0-.5-.214-.5-.5v-2.283a.5.5 0 0 0-.39-.488c-1.243-.28-2.428-.77-3.503-1.455a.5.5 0 0 0-.62.07l-1.514 1.512c-.202.202-.508.202-.71 0l-2.12-2.12c-.202-.202-.202-.508 0-.71L5.65 21.52a.5.5 0 0 0 .07-.622c-.68-1.076-1.167-2.262-1.44-3.505A.5.5 0 0 0 3.79 17H1.5c-.286 0-.5-.214-.5-.5v-3c0-.286.214-.5.5-.5h2.283a.5.5 0 0 0 .488-.39c.28-1.243.77-2.428 1.455-3.503a.5.5 0 0 0-.07-.62L4.144 6.972c-.202-.202-.202-.508 0-.71l2.12-2.12c.202-.202.508-.202.71 0L8.48 5.65a.5.5 0 0 0 .622.07c1.076-.68 2.262-1.167 3.505-1.44A.5.5 0 0 0 13 3.79V1.5c0-.286.214-.5.5-.5zm1.5 9c-2.756 0-5 2.244-5 5s2.244 5 5 5 5-2.244 5-5-2.244-5-5-5zm0 1c2.215 0 4 1.785 4 4s-1.785 4-4 4-4-1.785-4-4 1.785-4 4-4z"></path></g></svg>`
-const iconUrl=svgToUrl(iconSvg)
-const icon_Url=svgToUrl(icon_Svg)
-const svgUrl=svgToUrl(dateSvg)
-const svg_Url=svgToUrl(date_Svg)
-const saveUrl=svgToUrl(saveSvg)
-const noteUrl=svgToUrl(noteSvg)
-const settingUrl=svgToUrl(settingSvg)
+function floatStrokePaths(paths) {
+    return strokePaths(paths, 'none', SVT_FLOAT_ICON_STROKE);
+}
 
-const SVT_ICON_PATHS = {
-    general: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9c.3.6.9 1 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',
-    core: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9c.3.6.9 1 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',
-    integration: '<path d="M8.5 4.5h3.2a1.8 1.8 0 0 1 3.6 0H19a1.5 1.5 0 0 1 1.5 1.5v3.8a1.8 1.8 0 0 0 0 3.6V19A1.5 1.5 0 0 1 19 20.5h-3.8a1.8 1.8 0 0 0-3.6 0H8.5A1.5 1.5 0 0 1 7 19v-3.7a1.8 1.8 0 0 1 0-3.6V6A1.5 1.5 0 0 1 8.5 4.5z"/>',
-    coverage: '<path d="M4 8l8-4 8 4-8 4-8-4z"/><path d="M4 12l8 4 8-4M4 16l8 4 8-4"/>',
-    visibility: '<path d="M4 16c4-8 12-8 16 0"/><circle cx="12" cy="16" r="2"/>',
-    chronograph: '<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 1.5"/><path d="M9 3h6"/><path d="M12 3v2"/>',
-    measure: '<path d="M4 16.5 16.5 4 20 7.5 7.5 20z"/><path d="M8 12.5l1.5 1.5M11 9.5l1.5 1.5M14 6.5l1.5 1.5"/>',
-    data: '<ellipse cx="12" cy="6" rx="7" ry="3"/><path d="M5 6v6c0 1.7 3.1 3 7 3s7-1.3 7-3V6"/><path d="M5 12v6c0 1.7 3.1 3 7 3s7-1.3 7-3v-6"/>',
-    animation: '<circle cx="12" cy="12" r="9"/><path d="M10 8.5v7l6-3.5z"/>',
-    keybinds: '<rect x="3" y="7" width="18" height="11" rx="2"/><path d="M7 11h.01M11 11h.01M15 11h.01M8 14h8"/>',
-    promotion: '<path d="M4 10h16v10H4z"/><path d="M3 7h18v3H3z"/><path d="M12 7v13"/><path d="M12 7H8.5a2.5 2.5 0 1 1 2.5-2.5C11 5.8 12 7 12 7z"/><path d="M12 7h3.5A2.5 2.5 0 1 0 13 4.5C13 5.8 12 7 12 7z"/>',
-    tools: '<path d="M4 4h7v7H4z"/><path d="M13 4h7v7h-7z"/><path d="M4 13h7v7H4z"/><path d="M13 13h7v7h-7z"/>',
-    about: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5"/><path d="M12 8h.01"/>',
-    close: '<path d="M7 7l10 10M17 7L7 17"/>',
-    reload: '<path d="M4.5 12a7.5 7.5 0 0 1 12.7-5.4L20 9"/><path d="M20 4v5h-5"/><path d="M19.5 12a7.5 7.5 0 0 1-12.7 5.4L4 15"/><path d="M4 20v-5h5"/>',
-    search: '<circle cx="11" cy="11" r="6"/><path d="M20 20l-3.5-3.5"/>',
-    eyeOpen: '<path d="M2.5 12s3.5-5 9.5-5 9.5 5 9.5 5-3.5 5-9.5 5-9.5-5-9.5-5z"/><circle cx="12" cy="12" r="2.5"/>',
-    eyeClosed: '<path d="M3 3l18 18"/><path d="M10.7 7.2A10.7 10.7 0 0 1 12 7c6 0 9.5 5 9.5 5a16 16 0 0 1-2.2 2.5"/><path d="M14.2 14.2A3 3 0 0 1 9.8 9.8"/><path d="M6.3 8.1A16 16 0 0 0 2.5 12S6 17 12 17c1.1 0 2.1-.2 3-.5"/>',
-    enter: '<path d="M10 7H7a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2v-3"/><path d="M14 5h5v5"/><path d="M19 5l-8 8"/>',
-    copy: '<rect x="8" y="8" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/>',
-    trash: '<path d="M5 7h14"/><path d="M10 7V5h4v2"/><path d="M8 7l1 12h6l1-12"/>',
-    star: '<path d="M12 3.6l2.4 4.86 5.36.78-3.88 3.78.92 5.34L12 15.9 7.2 18.36l.92-5.34L4.24 9.24l5.36-.78z"/>',
-    upload: '<path d="M12 16V5"/><path d="M8 9l4-4 4 4"/><path d="M5 19h14"/>',
-    download: '<path d="M12 5v11"/><path d="M8 12l4 4 4-4"/><path d="M5 19h14"/>',
-};
+const SVT_CALENDAR_PATH = 'M8 4H7.2002C6.08009 4 5.51962 4 5.0918 4.21799C4.71547 4.40973 4.40973 4.71547 4.21799 5.0918C4 5.51962 4 6.08009 4 7.2002V8M8 4H16M8 4V2M16 4H16.8002C17.9203 4 18.4796 4 18.9074 4.21799C19.2837 4.40973 19.5905 4.71547 19.7822 5.0918C20 5.5192 20 6.07899 20 7.19691V8M16 4V2M4 8V16.8002C4 17.9203 4 18.4801 4.21799 18.9079C4.40973 19.2842 4.71547 19.5905 5.0918 19.7822C5.5192 20 6.07899 20 7.19691 20H16.8031C17.921 20 18.48 20 18.9074 19.7822C19.2837 19.5905 19.5905 19.2842 19.7822 18.9079C20 18.4805 20 17.9215 20 16.8036V8M4 8H20M16 16H16.002L16.002 16.002L16 16.002V16ZM12 16H12.002L12.002 16.002L12 16.002V16ZM8 16H8.002L8.00195 16.002L8 16.002V16ZM16.002 12V12.002L16 12.002V12H16.002ZM12 12H12.002L12.002 12.002L12 12.002V12ZM8 12H8.002L8.00195 12.002L8 12.002V12Z';
 
-const SVT_ICON_MARKUP = {
+const SVT_SVG = {
     history: '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M13 3a9 9 0 0 0-9 9H1l3.89 3.89.07.14L9 12H6c0-3.87 3.13-7 7-7s7 3.13 7 7-3.13 7-7 7c-1.93 0-3.68-.79-4.94-2.06l-1.42 1.42A8.95 8.95 0 0 0 13 21a9 9 0 0 0 0-18zm-1 5v5l4.28 2.54.72-1.21-3.5-2.08V8H12z"/></svg>',
     magnifier: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="6"/><path d="M20 20l-3.5-3.5"/></svg>',
     github: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 .5a12 12 0 0 0-3.79 23.39c.6.11.82-.26.82-.58v-2.03c-3.34.73-4.04-1.41-4.04-1.41-.55-1.39-1.34-1.76-1.34-1.76-1.1-.75.08-.74.08-.74 1.21.08 1.85 1.25 1.85 1.25 1.08 1.84 2.84 1.31 3.53 1 .11-.78.42-1.31.76-1.61-2.66-.31-5.46-1.33-5.46-5.93 0-1.31.47-2.38 1.24-3.22-.12-.3-.54-1.55.12-3.22 0 0 1.01-.32 3.3 1.23a11.4 11.4 0 0 1 6 0c2.29-1.55 3.29-1.23 3.29-1.23.67 1.67.25 2.92.13 3.22.77.84 1.23 1.91 1.23 3.22 0 4.61-2.8 5.62-5.47 5.92.43.37.81 1.08.81 2.18v3.24c0 .32.21.69.82.57A12 12 0 0 0 12 .5z"/></svg>',
     discord: '<svg fill="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path d="M18.942 5.556a16.299 16.299 0 0 0-4.126-1.297c-.178.321-.385.754-.529 1.097a15.175 15.175 0 0 0-4.573 0 11.583 11.583 0 0 0-.535-1.097 16.274 16.274 0 0 0-4.129 1.3c-2.611 3.946-3.319 7.794-2.965 11.587a16.494 16.494 0 0 0 5.061 2.593 12.65 12.65 0 0 0 1.084-1.785 10.689 10.689 0 0 1-1.707-.831c.143-.106.283-.217.418-.331 3.291 1.539 6.866 1.539 10.118 0 .137.114.277.225.418.331-.541.326-1.114.606-1.71.832a12.52 12.52 0 0 0 1.084 1.785 16.46 16.46 0 0 0 5.064-2.595c.415-4.396-.709-8.209-2.973-11.589zM8.678 14.813c-.988 0-1.798-.922-1.798-2.045s.793-2.047 1.798-2.047 1.815.922 1.798 2.047c.001 1.123-.793 2.045-1.798 2.045zm6.644 0c-.988 0-1.798-.922-1.798-2.045s.793-2.047 1.798-2.047 1.815.922 1.798 2.047c0 1.123-.793 2.045-1.798 2.045z"/></svg>',
     greasyfork: '<svg viewBox="0 0 96 96" aria-hidden="true"><path fill="currentColor" stroke="#000" stroke-width="4" d="M44 29a6.364 6.364 0 0 1 0 9l36 36a3.25 3.25 0 0 1-6.5 6.5l-36-36a6.364 6.364 0 0 1-9 0l-19-19a1.768 1.768 0 0 1 0-2.5l13-13a1.768 1.768 0 0 1 2.5 0z"/></svg>',
+    date: strokePaths(`<path d="${SVT_CALENDAR_PATH}"/>`, 'none', 2),
+    save: floatStrokePaths('<path d="M17 9.00195C19.175 9.01406 20.3529 9.11051 21.1213 9.8789C22 10.7576 22 12.1718 22 15.0002V16.0002C22 18.8286 22 20.2429 21.1213 21.1215C20.2426 22.0002 18.8284 22.0002 16 22.0002H8C5.17157 22.0002 3.75736 22.0002 2.87868 21.1215C2 20.2429 2 18.8286 2 16.0002L2 15.0002C2 12.1718 2 10.7576 2.87868 9.87889C3.64706 9.11051 4.82497 9.01406 7 9.00195"/><path d="M12 15V2M12 2L15 5.5M12 2L9 5.5"/>'),
+    note: floatStrokePaths('<path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4 12.5-12.5z"/>'),
+    setting: floatStrokePaths('<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9c.3.6.9 1 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>'),
+    titleDownload: strokePaths('<path d="M6 21H18M12 3V17M12 17L17 12M12 17L7 12"/>', 'none', 2.16),
+    general: strokePaths('<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9c.3.6.9 1 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>'),
+    core: strokePaths('<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9c.3.6.9 1 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>'),
+    integration: strokePaths('<path d="M8.5 4.5h3.2a1.8 1.8 0 0 1 3.6 0H19a1.5 1.5 0 0 1 1.5 1.5v3.8a1.8 1.8 0 0 0 0 3.6V19A1.5 1.5 0 0 1 19 20.5h-3.8a1.8 1.8 0 0 0-3.6 0H8.5A1.5 1.5 0 0 1 7 19v-3.7a1.8 1.8 0 0 1 0-3.6V6A1.5 1.5 0 0 1 8.5 4.5z"/>'),
+    coverage: strokePaths('<path d="M4 8l8-4 8 4-8 4-8-4z"/><path d="M4 12l8 4 8-4M4 16l8 4 8-4"/>'),
+    visibility: strokePaths('<path d="M4 16c4-8 12-8 16 0"/><circle cx="12" cy="16" r="2"/>'),
+    chronograph: strokePaths('<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 1.5"/><path d="M9 3h6"/><path d="M12 3v2"/>'),
+    measure: strokePaths('<path d="M4 16.5 16.5 4 20 7.5 7.5 20z"/><path d="M8 12.5l1.5 1.5M11 9.5l1.5 1.5M14 6.5l1.5 1.5"/>'),
+    data: strokePaths('<ellipse cx="12" cy="6" rx="7" ry="3"/><path d="M5 6v6c0 1.7 3.1 3 7 3s7-1.3 7-3V6"/><path d="M5 12v6c0 1.7 3.1 3 7 3s7-1.3 7-3v-6"/>'),
+    animation: strokePaths('<circle cx="12" cy="12" r="9"/><path d="M10 8.5v7l6-3.5z"/>'),
+    keybinds: strokePaths('<rect x="3" y="7" width="18" height="11" rx="2"/><path d="M7 11h.01M11 11h.01M15 11h.01M8 14h8"/>'),
+    promotion: strokePaths('<path d="M4 10h16v10H4z"/><path d="M3 7h18v3H3z"/><path d="M12 7v13"/><path d="M12 7H8.5a2.5 2.5 0 1 1 2.5-2.5C11 5.8 12 7 12 7z"/><path d="M12 7h3.5A2.5 2.5 0 1 0 13 4.5C13 5.8 12 7 12 7z"/>'),
+    tools: strokePaths('<path d="M4 4h7v7H4z"/><path d="M13 4h7v7h-7z"/><path d="M4 13h7v7H4z"/><path d="M13 13h7v7h-7z"/>'),
+    about: strokePaths('<circle cx="12" cy="12" r="9"/><path d="M12 11v5"/><path d="M12 8h.01"/>'),
+    close: strokePaths('<path d="M7 7l10 10M17 7L7 17"/>'),
+    reload: strokePaths('<path d="M4.5 12a7.5 7.5 0 0 1 12.7-5.4L20 9"/><path d="M20 4v5h-5"/><path d="M19.5 12a7.5 7.5 0 0 1-12.7 5.4L4 15"/><path d="M4 20v-5h5"/>'),
+    search: strokePaths('<circle cx="11" cy="11" r="6"/><path d="M20 20l-3.5-3.5"/>'),
+    eyeOpen: strokePaths('<path d="M2.5 12s3.5-5 9.5-5 9.5 5 9.5 5-3.5 5-9.5 5-9.5-5-9.5-5z"/><circle cx="12" cy="12" r="2.5"/>'),
+    eyeClosed: strokePaths('<path d="M3 3l18 18"/><path d="M10.7 7.2A10.7 10.7 0 0 1 12 7c6 0 9.5 5 9.5 5a16 16 0 0 1-2.2 2.5"/><path d="M14.2 14.2A3 3 0 0 1 9.8 9.8"/><path d="M6.3 8.1A16 16 0 0 0 2.5 12S6 17 12 17c1.1 0 2.1-.2 3-.5"/>'),
+    enter: strokePaths('<path d="M10 7H7a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2v-3"/><path d="M14 5h5v5"/><path d="M19 5l-8 8"/>'),
+    copy: strokePaths('<rect x="8" y="8" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/>'),
+    trash: strokePaths('<path d="M5 7h14"/><path d="M10 7V5h4v2"/><path d="M8 7l1 12h6l1-12"/>'),
+    star: strokePaths('<path d="M12 3.6l2.4 4.86 5.36.78-3.88 3.78.92 5.34L12 15.9 7.2 18.36l.92-5.34L4.24 9.24l5.36-.78z"/>', 'currentColor'),
+    upload: strokePaths('<path d="M12 16V5"/><path d="M8 9l4-4 4 4"/><path d="M5 19h14"/>'),
+    download: strokePaths('<path d="M12 5v11"/><path d="M8 12l4 4 4-4"/><path d="M5 19h14"/>'),
 };
 
 function svtIcon(name) {
-    if (SVT_ICON_MARKUP[name]) return SVT_ICON_MARKUP[name];
-    const fill = name === 'star' ? 'currentColor' : 'none';
-    return `<svg viewBox="0 0 24 24" fill="${fill}" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${SVT_ICON_PATHS[name] || ''}</svg>`;
-}
-
-function settingsIcon(name) {
-    return svtIcon(name);
-}
-
-function aboutIconSvg(name) {
-    return svtIcon(name);
-}
-
-function historyIcon(name) {
-    return svtIcon(name);
+    return SVT_SVG[name] || '';
 }
 
 let CONFIG = loadMergedConfig();
@@ -700,12 +681,12 @@ function persistHistoryState() {
     GM_setValue(HISTORY_STORE_KEY, JSON.stringify({ v: 1, a: table, r: rows }));
 }
 
-function scheduleHistorySave() {
+function scheduleHistorySave(delay) {
     if (historySaveTimer) return;
     historySaveTimer = setTimeout(() => {
         historySaveTimer = 0;
         persistHistoryState();
-    }, 180);
+    }, delay == null ? 180 : delay);
 }
 
 function pruneHistoryState() {
@@ -844,11 +825,18 @@ function touchStreetViewVisit(location, pov) {
         recordStreetViewVisit(location, pov);
         return;
     }
-    rec.heading = historyPov({ heading: pov && pov.heading != null ? pov.heading : rec.heading }).heading;
-    rec.pitch = historyPov({ pitch: pov && pov.pitch != null ? pov.pitch : rec.pitch }).pitch;
-    rec.zoom = historyPov({ zoom: pov && pov.zoom != null ? pov.zoom : rec.zoom }).zoom;
-    rec.seenAt = Date.now();
-    scheduleHistorySave();
+    const heading = historyPov({ heading: pov && pov.heading != null ? pov.heading : rec.heading }).heading;
+    const pitch = historyPov({ pitch: pov && pov.pitch != null ? pov.pitch : rec.pitch }).pitch;
+    const zoom = historyPov({ zoom: pov && pov.zoom != null ? pov.zoom : rec.zoom }).zoom;
+    const now = Date.now();
+    const povChanged = rec.heading !== heading || rec.pitch !== pitch || rec.zoom !== zoom;
+    const seenStale = !rec.seenAt || now - rec.seenAt >= 5000;
+    if (!povChanged && !seenStale) return;
+    rec.heading = heading;
+    rec.pitch = pitch;
+    rec.zoom = zoom;
+    if (seenStale) rec.seenAt = now;
+    scheduleHistorySave(1500);
 }
 
 function setHistoryBookmark(ids, on) {
@@ -1362,26 +1350,26 @@ function showSettingsPopup() {
                     <h2 id="svt-set-title">Configuration</h2>
                 </div>
                 <div class="svt-set-status"><i></i><span>Link stable</span></div>
-                <button type="button" class="svt-set-close" data-act="close" aria-label="Close settings">${settingsIcon('close')}</button>
+                <button type="button" class="svt-set-close" data-act="close" aria-label="Close settings">${svtIcon('close')}</button>
             </header>
             <div class="svt-set-body">
                 <nav class="svt-set-nav" aria-label="Settings sections">
-                    <label class="svt-set-find">${settingsIcon('search')}<input id="svt-set-find" type="search" placeholder="Find a setting"></label>
-                    <button type="button" class="is-active" data-section="core">${settingsIcon('core')}<span>Core</span></button>
-                    <button type="button" data-section="chronograph">${settingsIcon('chronograph')}<span>Chronograph</span></button>
-                    <button type="button" data-section="measure">${settingsIcon('measure')}<span>Measure</span></button>
-                    <button type="button" data-section="data">${settingsIcon('data')}<span>Data</span></button>
-                    <button type="button" data-section="animation">${settingsIcon('animation')}<span>Animation</span></button>
-                    <button type="button" data-section="overlay">${settingsIcon('visibility')}<span>Visibility</span></button>
-                    <button type="button" data-section="coverage">${settingsIcon('coverage')}<span>Map</span></button>
-                    <button type="button" data-section="history">${settingsIcon('history')}<span>History</span></button>
-                    <button type="button" data-section="integration">${settingsIcon('integration')}<span>Integration</span></button>
-                    <button type="button" data-section="keybinds">${settingsIcon('keybinds')}<span>Keybinds</span></button>
-                    <button type="button" data-section="about">${settingsIcon('about')}<span>About</span></button>
+                    <label class="svt-set-find">${svtIcon('search')}<input id="svt-set-find" type="search" placeholder="Find a setting"></label>
+                    <button type="button" class="is-active" data-section="core">${svtIcon('core')}<span>Core</span></button>
+                    <button type="button" data-section="chronograph">${svtIcon('chronograph')}<span>Chronograph</span></button>
+                    <button type="button" data-section="measure">${svtIcon('measure')}<span>Measure</span></button>
+                    <button type="button" data-section="data">${svtIcon('data')}<span>Data</span></button>
+                    <button type="button" data-section="animation">${svtIcon('animation')}<span>Animation</span></button>
+                    <button type="button" data-section="overlay">${svtIcon('visibility')}<span>Visibility</span></button>
+                    <button type="button" data-section="coverage">${svtIcon('coverage')}<span>Map</span></button>
+                    <button type="button" data-section="history">${svtIcon('history')}<span>History</span></button>
+                    <button type="button" data-section="integration">${svtIcon('integration')}<span>Integration</span></button>
+                    <button type="button" data-section="keybinds">${svtIcon('keybinds')}<span>Keybinds</span></button>
+                    <button type="button" data-section="about">${svtIcon('about')}<span>About</span></button>
                 </nav>
                 <div class="svt-set-main">
                     <section class="svt-set-pane" data-pane="chronograph">
-                        <h3>${settingsIcon('chronograph')}<span>Chronograph</span></h3>
+                        <h3>${svtIcon('chronograph')}<span>Chronograph</span></h3>
                         <label>Date format<select id="svt-set-date">
                             <option value="0">Default (locale)</option>
                             <option value="1">yyyy-mm-dd</option>
@@ -1399,7 +1387,7 @@ function showSettingsPopup() {
                         <label>Accuracy (seconds)<input id="svt-set-accuracy" type="number" min="1" max="60" step="1"></label>
                     </section>
                     <section class="svt-set-pane" data-pane="measure">
-                        <h3>${settingsIcon('measure')}<span>Measure</span></h3>
+                        <h3>${svtIcon('measure')}<span>Measure</span></h3>
                         <label>Search radius (meters)<input id="svt-set-radius" type="number" min="5" max="200" step="1"></label>
                         <label>Length units<select id="svt-set-units">
                             <option value="METERS">Meters</option>
@@ -1407,7 +1395,7 @@ function showSettingsPopup() {
                         </select></label>
                     </section>
                     <section class="svt-set-pane" data-pane="data">
-                        <h3>${settingsIcon('data')}<span>Data</span></h3>
+                        <h3>${svtIcon('data')}<span>Data</span></h3>
                         <label>History max locations<input id="svt-set-hist-max" type="number" min="10" max="5000" step="1"></label>
                         <label>History max age<select id="svt-set-hist-age">
                             <option value="0">Unlimited</option>
@@ -1431,7 +1419,7 @@ function showSettingsPopup() {
                         </select></label>
                     </section>
                     <section class="svt-set-pane" data-pane="animation">
-                        <h3>${settingsIcon('animation')}<span>Animation</span></h3>
+                        <h3>${svtIcon('animation')}<span>Animation</span></h3>
                         <label>Pegman rotate speed<select id="svt-set-peg-rotate">
                             <option value="0.5">0.5×</option>
                             <option value="1">1×</option>
@@ -1459,7 +1447,7 @@ function showSettingsPopup() {
                         <label class="svt-set-row">Keep snail position<span class="svt-set-switch"><input id="svt-set-snail-keep" type="checkbox"><i></i></span></label>
                     </section>
                     <section class="svt-set-pane" data-pane="overlay">
-                        <h3>${settingsIcon('visibility')}<span>Street View overlay</span></h3>
+                        <h3>${svtIcon('visibility')}<span>Street View overlay</span></h3>
                         <label class="svt-set-row">Road name labels<span class="svt-set-switch"><input id="svt-set-labels" type="checkbox"><i></i></span></label>
                         <label class="svt-set-row">3D road name labels<span class="svt-set-switch"><input id="svt-set-labels-3d" type="checkbox"><i></i></span></label>
                         <label class="svt-set-row">Points of interest<span class="svt-set-switch"><input id="svt-set-poi" type="checkbox"><i></i></span></label>
@@ -1467,7 +1455,7 @@ function showSettingsPopup() {
                         <label class="svt-set-row">Ground cross<span class="svt-set-switch"><input id="svt-set-ground-cross" type="checkbox"><i></i></span></label>
                     </section>
                     <section class="svt-set-pane" data-pane="coverage">
-                        <h3>${settingsIcon('coverage')}<span>Map overlay</span></h3>
+                        <h3>${svtIcon('coverage')}<span>Map overlay</span></h3>
                         <label class="svt-set-row">Unofficial coverage<span class="svt-set-switch"><input id="svt-set-unofficial" type="checkbox"><i></i></span></label>
                         <label>Coverage preference<select id="svt-set-coverage">
                             <option value="0">Default</option>
@@ -1488,7 +1476,7 @@ function showSettingsPopup() {
                         <label>Pegman<select id="svt-set-pegman"></select></label>
                     </section>
                     <section class="svt-set-pane is-active" data-pane="core">
-                        <h3>${settingsIcon('core')}<span>Core</span></h3>
+                        <h3>${svtIcon('core')}<span>Core</span></h3>
                         <p class="svt-set-core-note">Turn off services that wrap map workers, poll every panorama, or keep extra viewers alive. Changes apply after Save.</p>
                         <label class="svt-set-row">Coverage line filter<span class="svt-set-switch"><input id="svt-set-core-filter" type="checkbox"><i></i></span></label>
                         <label class="svt-set-row">Coverage line style customizer<span class="svt-set-switch"><input id="svt-set-core-style" type="checkbox"><i></i></span></label>
@@ -1505,8 +1493,8 @@ function showSettingsPopup() {
                     </section>
                     ${historyPaneHtml()}
                     <section class="svt-set-pane" data-pane="integration">
-                        <h3>${settingsIcon('integration')}<span>Integration</span></h3>
-                        <label>MapMaking API key<span class="svt-set-api-field"><input id="svt-set-api" type="password" autocomplete="off" placeholder="Enter your API key"><button type="button" class="svt-set-api-toggle" aria-label="Show API key" aria-pressed="false">${settingsIcon('eyeClosed')}</button></span></label>
+                        <h3>${svtIcon('integration')}<span>Integration</span></h3>
+                        <label>MapMaking API key<span class="svt-set-api-field"><input id="svt-set-api" type="password" autocomplete="off" placeholder="Enter your API key"><button type="button" class="svt-set-api-toggle" aria-label="Show API key" aria-pressed="false">${svtIcon('eyeClosed')}</button></span></label>
                         <label>Recent maps to show<input id="svt-set-recent" type="number" min="1" max="10" step="1"></label>
                         <label class="svt-set-row">Full update types check<span class="svt-set-switch"><input id="svt-set-fullcheck" type="checkbox"><i></i></span></label>
                         <label>Nearby update check<select id="svt-set-nearby">
@@ -1522,7 +1510,7 @@ function showSettingsPopup() {
                         <label class="svt-set-row">Fallback to OSM address<span class="svt-set-switch"><input id="svt-set-osm" type="checkbox"><i></i></span></label>
                     </section>
                     <section class="svt-set-pane" data-pane="keybinds">
-                        <h3>${settingsIcon('keybinds')}<span>Keybinds</span></h3>
+                        <h3>${svtIcon('keybinds')}<span>Keybinds</span></h3>
                         ${KEYBIND_ACTIONS.map((action) => `
                         <label class="svt-set-row svt-set-bindrow">${action.label}
                             <span class="svt-set-bind">
@@ -1532,9 +1520,9 @@ function showSettingsPopup() {
                         </label>`).join('')}
                     </section>
                     <section class="svt-set-pane" data-pane="about">
-                        <h3>${settingsIcon('about')}<span>About</span></h3>
+                        <h3>${svtIcon('about')}<span>About</span></h3>
                         <article class="svt-set-about-card">
-                            <span class="svt-set-about-logo">${aboutIconSvg('magnifier')}</span>
+                            <span class="svt-set-about-logo">${svtIcon('magnifier')}</span>
                             <div class="svt-set-about-title">Google Street View Toolkit</div>
                             <div class="svt-set-about-version">Version ${(typeof GM_info !== 'undefined' && GM_info.script && GM_info.script.version) || '3.0.3.1'}</div>
                             <div class="svt-set-about-desc">Tools for exploring and enhancing Google Street View.</div>
@@ -1546,13 +1534,13 @@ function showSettingsPopup() {
                             </dl>
                             <div class="svt-set-about-divider"></div>
                             <div class="svt-set-about-links">
-                                <a href="https://github.com/Saka1zum1/goole-streetview-toolkit/" target="_blank" rel="noopener noreferrer">${aboutIconSvg('github')}<span>GitHub</span></a>
-                                <a href="https://greasyfork.org/users/en/scripts/497741" target="_blank" rel="noopener noreferrer">${aboutIconSvg('greasyfork')}<span>Greasy Fork</span></a>
-                                <a href="https://discord.gg/KBr4aJCaFe" target="_blank" rel="noopener noreferrer">${aboutIconSvg('discord')}<span>Discord</span></a>
+                                <a href="https://github.com/Saka1zum1/goole-streetview-toolkit/" target="_blank" rel="noopener noreferrer">${svtIcon('github')}<span>GitHub</span></a>
+                                <a href="https://greasyfork.org/users/en/scripts/497741" target="_blank" rel="noopener noreferrer">${svtIcon('greasyfork')}<span>Greasy Fork</span></a>
+                                <a href="https://discord.gg/KBr4aJCaFe" target="_blank" rel="noopener noreferrer">${svtIcon('discord')}<span>Discord</span></a>
                             </div>
                             <div class="svt-set-about-footer">Made for the Virtual Streets community</div>
                         </article>
-                        <h3>${settingsIcon('tools')}<span>Useful tools &amp; sites</span></h3>
+                        <h3>${svtIcon('tools')}<span>Useful tools &amp; sites</span></h3>
                         ${[
                             ['https://github.com/Saka1zum1/mma','https://raw.githubusercontent.com/Saka1zum1/mma/master/app/src-tauri/icons/32x32.png','Local Map Making App','A local-first desktop alternative to map-making.app.'],
                             ['https://various-map-gen.vercel.app/','https://various-map-gen.vercel.app/favicon.ico','Various Map Generator','GeoGuessr map generator. Supports almost every mainstream Street View provider.'],
@@ -1605,7 +1593,7 @@ function showSettingsPopup() {
             apiInput.type = show ? 'text' : 'password';
             apiToggle.setAttribute('aria-pressed', show ? 'true' : 'false');
             apiToggle.setAttribute('aria-label', show ? 'Hide API key' : 'Show API key');
-            apiToggle.innerHTML = settingsIcon(show ? 'eyeOpen' : 'eyeClosed');
+            apiToggle.innerHTML = svtIcon(show ? 'eyeOpen' : 'eyeClosed');
         });
     }
     startSettingsPegman(root);
@@ -1688,7 +1676,7 @@ function bindSettingsFieldReset(root) {
         btn.dataset.resetField = el.id;
         btn.hidden = true;
         btn.title = 'Reset';
-        btn.innerHTML = settingsIcon('reload');
+        btn.innerHTML = svtIcon('reload');
         host.appendChild(btn);
     });
     const sync = () => {
@@ -1968,13 +1956,17 @@ const SVT_SNAIL_IMAGE_DEFAULT = 'https://cdn.discordapp.com/emojis/9856798749099
 const SVT_SNAIL_IMAGE_SMALLCAM = 'https://cdn.discordapp.com/emojis/1586396255192485961.webp';
 const SVT_SNAIL_IMAGE_GEN4TREKKER = 'https://cdn.discordapp.com/emojis/1586397102882295850.webp';
 const SVT_SNAIL_IMAGE_BADCAM = 'https://cdn.discordapp.com/emojis/1586409600952049765.webp';
-const SVT_SNAIL_IMAGE_GEN3 = 'https://cdn.discordapp.com/emojis/776223996224077844.webp';
+const SVT_SNAIL_IMAGE_GEN3 = 'https://cdn.discordapp.com/emojis/1586409645302612128.webp';
+const SVT_SNAIL_IMAGE_GEN2 = 'https://cdn.discordapp.com/emojis/1586576048026288322.webp';
+const SVT_SNAIL_IMAGE_GEN1 = 'https://cdn.discordapp.com/emojis/1586576098223718513.webp';
 
 function settingsSnailImageUrl(camera) {
     if (camera === 'smallcam') return SVT_SNAIL_IMAGE_SMALLCAM;
     if (camera === 'gen4trekker') return SVT_SNAIL_IMAGE_GEN4TREKKER;
     if (camera === 'BadCam') return SVT_SNAIL_IMAGE_BADCAM;
     if (camera === 'Gen3') return SVT_SNAIL_IMAGE_GEN3;
+    if (camera === 'Gen2') return SVT_SNAIL_IMAGE_GEN2;
+    if (camera === 'Gen1') return SVT_SNAIL_IMAGE_GEN1;
     return SVT_SNAIL_IMAGE_DEFAULT;
 }
 
@@ -2379,12 +2371,12 @@ const historyDownloadJob = {
 function historyPaneHtml() {
     return `
         <section class="svt-set-pane" data-pane="history">
-            <h3>${settingsIcon('history')}<span>History</span></h3>
+            <h3>${svtIcon('history')}<span>History</span></h3>
             <div class="svt-hist-tabs">
                 <button type="button" class="is-active" data-hist-tab="seen">Seen</button>
                 <button type="button" data-hist-tab="bookmark">Bookmark</button>
             </div>
-            <label class="svt-hist-search">${historyIcon('search')}<input id="svt-hist-query" type="search" placeholder="Filter by address"></label>
+            <label class="svt-hist-search">${svtIcon('search')}<input id="svt-hist-query" type="search" placeholder="Filter by address"></label>
             <div class="svt-hist-toolbar">
                 <span class="svt-hist-count" id="svt-hist-count">0 selected</span>
                 <button type="button" data-hist-act="all">Select all</button>
@@ -2516,17 +2508,17 @@ function historyRowHtml(rec, kind) {
     const time = formatHistoryTime(kind === 'bookmark' ? rec.bookAt : rec.seenAt);
     const starOn = rec.bookAt ? ' is-on' : '';
     const actions = kind === 'bookmark'
-        ? `<button type="button" data-hist-row="enter" title="Enter">${historyIcon('enter')}</button>
-           <button type="button" data-hist-row="copy" title="Copy short link">${historyIcon('copy')}</button>
-           <button type="button" data-hist-row="upload" title="Upload to Map Making">${historyIcon('upload')}</button>
-           <button type="button" data-hist-row="download" title="Download panorama">${historyIcon('download')}</button>
-           <button type="button" data-hist-row="delete" title="Delete">${historyIcon('trash')}</button>`
-        : `<button type="button" data-hist-row="enter" title="Enter">${historyIcon('enter')}</button>
-           <button type="button" data-hist-row="copy" title="Copy short link">${historyIcon('copy')}</button>
-           <button type="button" data-hist-row="upload" title="Upload to Map Making">${historyIcon('upload')}</button>
-           <button type="button" data-hist-row="download" title="Download panorama">${historyIcon('download')}</button>
-           <button type="button" data-hist-row="bookmark" class="svt-hist-star${starOn}" title="Bookmark">${historyIcon('star')}</button>
-           <button type="button" data-hist-row="delete" title="Delete">${historyIcon('trash')}</button>`;
+        ? `<button type="button" data-hist-row="enter" title="Enter">${svtIcon('enter')}</button>
+           <button type="button" data-hist-row="copy" title="Copy short link">${svtIcon('copy')}</button>
+           <button type="button" data-hist-row="upload" title="Upload to Map Making">${svtIcon('upload')}</button>
+           <button type="button" data-hist-row="download" title="Download panorama">${svtIcon('download')}</button>
+           <button type="button" data-hist-row="delete" title="Delete">${svtIcon('trash')}</button>`
+        : `<button type="button" data-hist-row="enter" title="Enter">${svtIcon('enter')}</button>
+           <button type="button" data-hist-row="copy" title="Copy short link">${svtIcon('copy')}</button>
+           <button type="button" data-hist-row="upload" title="Upload to Map Making">${svtIcon('upload')}</button>
+           <button type="button" data-hist-row="download" title="Download panorama">${svtIcon('download')}</button>
+           <button type="button" data-hist-row="bookmark" class="svt-hist-star${starOn}" title="Bookmark">${svtIcon('star')}</button>
+           <button type="button" data-hist-row="delete" title="Delete">${svtIcon('trash')}</button>`;
     return `<article class="svt-hist-row" data-id="${rec.id}">
         <img class="svt-hist-thumb" alt="" src="${historyThumbUrl(rec)}" data-fallback="${historyThumbUrl(rec, true)}">
         <div class="svt-hist-meta">
@@ -2729,7 +2721,7 @@ function bindHistoryPane(root) {
 }
 
 const STREETVIEW_PAGE_HOST = '.UL7Qtf';
-const MAPS_SIDE_PANEL = '.S9kvJb ';
+const MAPS_SIDE_PANEL = '.S9kvJb';
 
 function defaultState() {
     return {
@@ -3083,8 +3075,9 @@ function addSettingsButtonToPage() {
     const element = document.createElement('div');
 
     element.id = 'settings-btn';
+    element.className = 'svt-map-float-btn';
 
-    element.style.backgroundImage=`url(${settingUrl})`
+    element.innerHTML = `<span class="svt-icon-glyph">${svtIcon('setting')}</span>`;
     element.setAttribute('data-text',"Settings")
 
     container.appendChild(element);
@@ -3662,18 +3655,22 @@ function createButton(id) {
     return button;
 }
 
-function setupButton(button, backgroundUrl, position) {
+function setupButton(button, iconName, position) {
+    if (!button) return;
+    if (!button.querySelector('.svt-icon-glyph')) {
+        button.className = 'svt-titlecard-icon-btn';
+        button.innerHTML = `<span class="svt-icon-glyph">${svtIcon(iconName)}</span>`;
+    }
     Object.assign(button.style, {
-        backgroundImage: `url(${backgroundUrl})`,
-        backgroundSize: "cover",
-        backgroundPosition: "center",
-        display: "block",
+        display: "inline-flex",
         width: "24px",
         height: "24px",
         fontSize: "12px",
         borderRadius: "10px",
         cursor: "pointer",
-        backgroundColor: "transparent",
+        padding: "0",
+        border: "none",
+        background: "transparent",
         ...(position && { position: "fixed", top: `${position.top + 40}px`, left: `${position.left - 25}px` }),
     });
 }
@@ -3681,7 +3678,6 @@ function setupButton(button, backgroundUrl, position) {
 function addButtons(symbol, position) {
     if (!detectButton) {
         detectButton = createButton("detect-button");
-        addButtonHoverEffect(detectButton, svg_Url, svgUrl);
         detectButton.addEventListener("click", async function() {
             await fetchExactCaptureTime();
         })
@@ -3689,7 +3685,6 @@ function addButtons(symbol, position) {
 
     if (!downloadButton){
         downloadButton = createButton("download-button");
-        addButtonHoverEffect(downloadButton, icon_Url, iconUrl);
         downloadButton.addEventListener("click",async function(){
             const zoom = await showSvtDownloadPanel();
             if (zoom){
@@ -3774,13 +3769,16 @@ function checkPosition() {
     if (!document.getElementById("detect-button") && !document.getElementById("download-button")) {
         addButtons(symbol, position);
     }
-    setupButton(detectButton, svgUrl, position);
-    setupButton(downloadButton, iconUrl, position);
+    setupButton(detectButton, 'date', position);
+    setupButton(downloadButton, 'titleDownload', position);
 }
 
+let titlecardPositionObserver = null;
+
 function observePositionChanges() {
-    const observer = new MutationObserver(() => checkPosition());
-    observer.observe(document.body, { childList: true, subtree: true });
+    if (titlecardPositionObserver) return;
+    titlecardPositionObserver = new MutationObserver(() => checkPosition());
+    titlecardPositionObserver.observe(document.body, { childList: true, subtree: true });
 }
 
 async function fetchExactCaptureTime() {
@@ -3922,15 +3920,6 @@ async function getShortUrl(record) {
         }
         return Promise.reject('Request failed with status: ' + response.status);
     }, (error) => Promise.reject('Request error: ' + error));
-}
-
-function addButtonHoverEffect(button, hoverImageUrl, defaultImageUrl) {
-    button.addEventListener("mouseenter", function(event) {
-        button.style.backgroundImage = `url(${hoverImageUrl})`;
-    });
-    button.addEventListener("mouseleave", function(event) {
-        button.style.backgroundImage = `url(${defaultImageUrl})`;
-    });
 }
 
 async function getCountryName(code) {
@@ -4144,11 +4133,11 @@ function addUploadButtonToPage() {
     const element = document.createElement('div');
 
     element.id = 'mwstmm-main';
+    element.className = 'svt-map-float-btn';
 
-    element.style.backgroundImage=`url(${saveUrl})`
     element.setAttribute('data-text',"Save to MapMaking")
 
-    element.innerHTML = `
+    element.innerHTML = `<span class="svt-icon-glyph">${svtIcon('save')}</span>
     <div class="mwstmm-settings-option" id="mwstmm-opt-save-loc"/>`;
 
     container.appendChild(element);
@@ -4170,8 +4159,9 @@ function addNoteButtonToPage() {
     const element = document.createElement('div');
 
     element.id = 'note-btn';
+    element.className = 'svt-map-float-btn';
 
-    element.style.backgroundImage=`url(${noteUrl})`
+    element.innerHTML = `<span class="svt-icon-glyph">${svtIcon('note')}</span>`;
     element.setAttribute('data-text',"Generate update report")
 
     container.appendChild(element);
@@ -4186,36 +4176,127 @@ function addNoteButtonToPage() {
         }}, 100)
 }
 
+const HIDE_UI_SELECTORS = [
+    '#omnibox-container',
+    '#settings-btn',
+    '#note-btn',
+    '#watermark',
+    '#image-header',
+    '#mwstmm-main',
+    '#titlecard',
+    '#pane',
+    '.S9kvJb',
+    '.widget-image-header-close',
+    '.widget-image-header-scrim',
+    '[jsaction*="ptrdown:ripple.nested"]',
+    '.app-viewcard-strip',
+    '.scene-footer',
+    '.content-container',
+    '.svt-top',
+    '.svt-dates',
+    '.svt-status',
+    '.F63Kk',
+    '.AbwhFc',
+    '.tGgADf',
+    '.e9Chtd',
+    '.Hk4XGb',
+    '.Owrmqf',
+].join(',\n');
+
+const HIDE_UI_CSS = `${HIDE_UI_SELECTORS} {
+display: none !important;
+}`;
+
+let hideUiClosedDrawer = false;
+let hideUiDrawerSyncTimer = 0;
+let hideUiDrawerSyncUntil = 0;
+let hideUiDrawerLastClick = 0;
+
+function mapsDrawerToggleButton() {
+    return document.querySelector('button.yra0jd, button[jsaction*="drawer.close"], button[jsaction*="drawer.open"]');
+}
+
+function mapsDrawerAction() {
+    return mapsDrawerToggleButton()?.getAttribute('jsaction') || '';
+}
+
+function mapsDrawerPaneWidth() {
+    const pane = document.querySelector('.w6VYqd');
+    if (!pane) return 0;
+    const style = getComputedStyle(pane);
+    if (style.display === 'none' || style.visibility === 'hidden') return 0;
+    return pane.getBoundingClientRect().width;
+}
+
+function mapsDrawerIsOpen() {
+    return mapsDrawerPaneWidth() > 8;
+}
+
+function clickMapsDrawerToggle() {
+    const btn = mapsDrawerToggleButton();
+    if (!btn) return;
+    const now = Date.now();
+    if (now - hideUiDrawerLastClick < 400) return;
+    hideUiDrawerLastClick = now;
+    btn.click();
+}
+
+function syncMapsDrawer(wantOpen) {
+    const btn = mapsDrawerToggleButton();
+    if (!btn) return false;
+    const action = mapsDrawerAction();
+    const open = mapsDrawerIsOpen();
+    if (wantOpen) {
+        if (open) return true;
+        if (action.includes('drawer.open')) clickMapsDrawerToggle();
+        return mapsDrawerIsOpen();
+    }
+    if (!open) return true;
+    if (action.includes('drawer.close')) clickMapsDrawerToggle();
+    return false;
+}
+
+function stopHideUiDrawerSync() {
+    if (!hideUiDrawerSyncTimer) return;
+    clearInterval(hideUiDrawerSyncTimer);
+    hideUiDrawerSyncTimer = 0;
+}
+
+function startHideUiDrawerSync(wantOpen) {
+    stopHideUiDrawerSync();
+    hideUiDrawerSyncUntil = Date.now() + 2500;
+    const tick = () => {
+        if (wantOpen) {
+            if (isHidden) {
+                stopHideUiDrawerSync();
+                return;
+            }
+            if (syncMapsDrawer(true) || Date.now() > hideUiDrawerSyncUntil) stopHideUiDrawerSync();
+            return;
+        }
+        if (!isHidden) {
+            stopHideUiDrawerSync();
+            return;
+        }
+        syncMapsDrawer(false);
+    };
+    tick();
+    if (!hideUiDrawerSyncTimer) hideUiDrawerSyncTimer = setInterval(tick, 120);
+}
+
 function toggleElementHidden() {
     if (!isHidden) {
-        cleanStyle = GM_addStyle(`
-#omnibox-container,
-#settings-btn,
-#note-btn,
-#watermark,
-#image-header,
-#mwstmm-main,
-.Hk4XGb,
-.AbwhFc,
-.tGgADf,
-.e9Chtd,
-.widget-image-header-close,
-.widget-image-header-scrim,
-.app-viewcard-strip,
-.scene-footer,
-.content-container,
-.svt-top,
-.svt-dates,
-.svt-status,
-#titlecard,
-#pane {
-display: none !important;
-}
-    `);
+        hideUiClosedDrawer = mapsDrawerIsOpen();
         isHidden = true;
+        if (hideUiClosedDrawer) syncMapsDrawer(false);
+        cleanStyle = GM_addStyle(HIDE_UI_CSS);
+        startHideUiDrawerSync(false);
     } else {
+        stopHideUiDrawerSync();
         cleanStyle.remove();
         isHidden = false;
+        if (hideUiClosedDrawer) startHideUiDrawerSync(true);
+        hideUiClosedDrawer = false;
     }
 }
 
@@ -5199,26 +5280,59 @@ function installStereoRoadLabelHook() {
         if (stereoShadowBuf) stereoShadowBuf.set(buf, { off: off, hit: hit });
         return hit;
     };
+    const currentPrograms = new WeakMap();
+    const groundPrograms = new WeakMap();
+    const isGroundCrossFan = (gl, mode, first, count) => {
+        // The cross and its shadow use four-vertex fans; the same program draws
+        // the navigation disc and chevron with 50 and 6 vertices respectively.
+        if (mode !== gl.TRIANGLE_FAN || first !== 0 || count !== 4) return false;
+        const program = currentPrograms.get(gl) || gl.getParameter(gl.CURRENT_PROGRAM);
+        if (!program) return false;
+        if (!groundPrograms.has(program)) {
+            const match = gl.getAttribLocation(program, 'vert') >= 0
+                && gl.getUniformLocation(program, 'matrixClipFromModel') !== null
+                && gl.getUniformLocation(program, 'color') !== null;
+            groundPrograms.set(program, match);
+        }
+        return groundPrograms.get(program);
+    };
     const patchChevron = (proto) => {
         if (!proto || proto.__svtStereoRoadChevronHooked) return;
+        const origUseProgram = proto.useProgram;
+        if (typeof origUseProgram === 'function') {
+            proto.useProgram = function(program) {
+                const result = origUseProgram.apply(this, arguments);
+                currentPrograms.set(this, program);
+                return result;
+            };
+        }
         const wrap = (name) => {
             const orig = proto[name];
             if (typeof orig !== 'function') return;
             proto[name] = function() {
                 try {
-                    const count = arguments[1];
-                    if (roadNameLabels3dHidden()) {
+                    const isArrays = name.indexOf('drawArrays') === 0;
+                    const count = isArrays ? arguments[2] : arguments[1];
+                    if (roadNameLabels3dHidden() && !isArrays) {
                         if (count === 1950 || count === 1962) return;
                         if (isStereoRoadArrowShadowDraw(this, count, arguments[2], arguments[3])) return;
                     }
-                    if (groundArrowHidden() && (count === 12 || count === 150)) return;
-                    if (groundCrossHidden() && count === 6) return;
+                    if (groundArrowHidden()) {
+                        if (!isArrays && (count === 12 || count === 150)) return;
+                        if (isArrays && (count === 50 || count === 6)) return;
+                    }
+                    if (groundCrossHidden()) {
+                        if (!isArrays && count === 6) return;
+                        if (isArrays && isGroundCrossFan(this, arguments[0], arguments[1], count)) return;
+                    }
                 } catch (e) {}
                 return orig.apply(this, arguments);
             };
         };
         wrap('drawElements');
         wrap('drawElementsInstanced');
+        wrap('drawArrays');
+        wrap('drawArraysInstanced');
         try {
             Object.defineProperty(proto, '__svtStereoRoadChevronHooked', { value: true });
         } catch (e) {
@@ -9952,7 +10066,7 @@ let onKeyDown = async (e) => {
 
     if (matchKeybind(e, binds.hideUi)) {
         e.stopImmediatePropagation();
-        toggleElementHidden()
+        if (!e.repeat) toggleElementHidden()
     }
 
     if (matchKeybind(e, binds.copyLink)) {
@@ -10026,6 +10140,54 @@ GM_addStyle(`
 	gap: 5px;
 	align-items: flex-start;
 }
+.svt-icon-glyph {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	width: 22px;
+	height: 22px;
+	color: currentColor;
+	pointer-events: none;
+	flex-shrink: 0;
+}
+.svt-icon-glyph svg {
+	display: block;
+	width: 100%;
+	height: 100%;
+}
+#note-btn.svt-map-float-btn,
+#settings-btn.svt-map-float-btn,
+#mwstmm-main.svt-map-float-btn {
+	color: #fff;
+	justify-content: center;
+	align-items: center;
+}
+#mwstmm-main > .mwstmm-settings-option {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	padding: 0;
+	margin: -1px;
+	overflow: hidden;
+	clip: rect(0, 0, 0, 0);
+	border: 0;
+	opacity: 0;
+	pointer-events: none;
+}
+.svt-map-float-btn .svt-icon-glyph {
+	width: 20px;
+	height: 20px;
+}
+.svt-titlecard-icon-btn {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	color: #9aa0a6;
+	transition: color 0.15s ease;
+}
+.svt-titlecard-icon-btn:hover {
+	color: #fff;
+}
 #note-btn {
  	position: absolute;
 width:40px;
@@ -10037,8 +10199,6 @@ right: 7.2rem;
 border: none;
 border-radius: 50%;
 background: #00000099;
-background-repeat: no-repeat;
-background-position:50%;
  	flex-direction: column;
  	gap: 5px;
  	align-items: flex-start;
@@ -10080,8 +10240,6 @@ right: 7.2rem;
 border: none;
 border-radius: 50%;
 background: #00000099;
-background-repeat: no-repeat;
-background-position:50%;
  	flex-direction: column;
  	gap: 5px;
  	align-items: flex-start;
@@ -10137,8 +10295,6 @@ right: 4rem;
 border: none;
 border-radius: 50%;
 background: #00000099;
-background-repeat: no-repeat;
-background-position:50%;
  	flex-direction: column;
  	gap: 5px;
  	align-items: flex-start;

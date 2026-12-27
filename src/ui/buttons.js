@@ -23,18 +23,22 @@ function createButton(id) {
     return button;
 }
 
-function setupButton(button, backgroundUrl, position) {
+function setupButton(button, iconName, position) {
+    if (!button) return;
+    if (!button.querySelector('.svt-icon-glyph')) {
+        button.className = 'svt-titlecard-icon-btn';
+        button.innerHTML = `<span class="svt-icon-glyph">${svtIcon(iconName)}</span>`;
+    }
     Object.assign(button.style, {
-        backgroundImage: `url(${backgroundUrl})`,
-        backgroundSize: "cover",
-        backgroundPosition: "center",
-        display: "block",
+        display: "inline-flex",
         width: "24px",
         height: "24px",
         fontSize: "12px",
         borderRadius: "10px",
         cursor: "pointer",
-        backgroundColor: "transparent",
+        padding: "0",
+        border: "none",
+        background: "transparent",
         ...(position && { position: "fixed", top: `${position.top + 40}px`, left: `${position.left - 25}px` }),
     });
 }
@@ -42,7 +46,6 @@ function setupButton(button, backgroundUrl, position) {
 function addButtons(symbol, position) {
     if (!detectButton) {
         detectButton = createButton("detect-button");
-        addButtonHoverEffect(detectButton, svg_Url, svgUrl);
         detectButton.addEventListener("click", async function() {
             await fetchExactCaptureTime();
         })
@@ -50,7 +53,6 @@ function addButtons(symbol, position) {
 
     if (!downloadButton){
         downloadButton = createButton("download-button");
-        addButtonHoverEffect(downloadButton, icon_Url, iconUrl);
         downloadButton.addEventListener("click",async function(){
             const zoom = await showSvtDownloadPanel();
             if (zoom){
@@ -135,13 +137,16 @@ function checkPosition() {
     if (!document.getElementById("detect-button") && !document.getElementById("download-button")) {
         addButtons(symbol, position);
     }
-    setupButton(detectButton, svgUrl, position);
-    setupButton(downloadButton, iconUrl, position);
+    setupButton(detectButton, 'date', position);
+    setupButton(downloadButton, 'titleDownload', position);
 }
 
+let titlecardPositionObserver = null;
+
 function observePositionChanges() {
-    const observer = new MutationObserver(() => checkPosition());
-    observer.observe(document.body, { childList: true, subtree: true });
+    if (titlecardPositionObserver) return;
+    titlecardPositionObserver = new MutationObserver(() => checkPosition());
+    titlecardPositionObserver.observe(document.body, { childList: true, subtree: true });
 }
 
 async function fetchExactCaptureTime() {
