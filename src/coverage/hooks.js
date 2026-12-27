@@ -707,8 +707,8 @@ function groundCrossHidden() {
     return streetViewOverlayCoreOn() && (!!isHidden || CONFIG.GROUND_CROSS_VISIBILITY === false);
 }
 
-function pointerBoxHidden() {
-    return streetViewOverlayCoreOn() && (!!isHidden || CONFIG.POINTER_BOX_VISIBILITY === false);
+function geometryCursorHidden() {
+    return streetViewOverlayCoreOn() && (!!isHidden || CONFIG.GEOMETRY_CURSOR_VISIBILITY === false);
 }
 
 function isStreetViewAugmentationTileUrl(url) {
@@ -901,7 +901,7 @@ function installStereoRoadLabelHook() {
                         if (!isArrays && count === 6) return;
                         if (isArrays && isGroundCrossFan(this, arguments[0], arguments[1], count)) return;
                     }
-                    if (pointerBoxHidden() && count === 4) {
+                    if (geometryCursorHidden() && count === 4) {
                         if (!isArrays) return;
                         if (!isGroundCrossFan(this, arguments[0], arguments[1], count)) return;
                     }
