@@ -160,7 +160,7 @@ const DEFAULT_CONFIG={
     POI_VISIBILITY:true,
     GROUND_ARROW_VISIBILITY: true,
     GROUND_CROSS_VISIBILITY: true,
-    POINTER_BOX_VISIBILITY: true,
+    GEOMETRY_CURSOR_VISIBILITY: true,
     TITLECARD_VISIBILITY: true,
     COMPASS_VISIBILITY: true,
     MINIMAP_VISIBILITY: true,
@@ -1176,7 +1176,7 @@ function fillSettingsForm(root, cfg) {
     setCheck('svt-set-poi', cfg.POI_VISIBILITY);
     setCheck('svt-set-ground-arrow', cfg.GROUND_ARROW_VISIBILITY !== false);
     setCheck('svt-set-ground-cross', cfg.GROUND_CROSS_VISIBILITY !== false);
-    setCheck('svt-set-pointer-box', cfg.POINTER_BOX_VISIBILITY !== false);
+    setCheck('svt-set-pointer-box', cfg.GEOMETRY_CURSOR_VISIBILITY !== false);
     setCheck('svt-set-titlecard', cfg.TITLECARD_VISIBILITY !== false);
     setCheck('svt-set-compass', cfg.COMPASS_VISIBILITY !== false);
     setCheck('svt-set-minimap', cfg.MINIMAP_VISIBILITY !== false);
@@ -1270,7 +1270,7 @@ function readSettingsForm(root) {
         POI_VISIBILITY: checked('svt-set-poi'),
         GROUND_ARROW_VISIBILITY: checked('svt-set-ground-arrow'),
         GROUND_CROSS_VISIBILITY: checked('svt-set-ground-cross'),
-        POINTER_BOX_VISIBILITY: checked('svt-set-pointer-box'),
+        GEOMETRY_CURSOR_VISIBILITY: checked('svt-set-pointer-box'),
         TITLECARD_VISIBILITY: checked('svt-set-titlecard'),
         COMPASS_VISIBILITY: checked('svt-set-compass'),
         MINIMAP_VISIBILITY: checked('svt-set-minimap'),
@@ -1816,7 +1816,7 @@ function restoreSettingsSection(root) {
             POI_VISIBILITY: DEFAULT_CONFIG.POI_VISIBILITY,
             GROUND_ARROW_VISIBILITY: DEFAULT_CONFIG.GROUND_ARROW_VISIBILITY,
             GROUND_CROSS_VISIBILITY: DEFAULT_CONFIG.GROUND_CROSS_VISIBILITY,
-            POINTER_BOX_VISIBILITY: DEFAULT_CONFIG.POINTER_BOX_VISIBILITY,
+            GEOMETRY_CURSOR_VISIBILITY: DEFAULT_CONFIG.GEOMETRY_CURSOR_VISIBILITY,
             TITLECARD_VISIBILITY: DEFAULT_CONFIG.TITLECARD_VISIBILITY,
             COMPASS_VISIBILITY: DEFAULT_CONFIG.COMPASS_VISIBILITY,
             MINIMAP_VISIBILITY: DEFAULT_CONFIG.MINIMAP_VISIBILITY,
@@ -1891,7 +1891,7 @@ function pickSectionDefaults(section, defaults) {
             POI_VISIBILITY: defaults.POI_VISIBILITY,
             GROUND_ARROW_VISIBILITY: defaults.GROUND_ARROW_VISIBILITY,
             GROUND_CROSS_VISIBILITY: defaults.GROUND_CROSS_VISIBILITY,
-            POINTER_BOX_VISIBILITY: defaults.POINTER_BOX_VISIBILITY,
+            GEOMETRY_CURSOR_VISIBILITY: defaults.GEOMETRY_CURSOR_VISIBILITY,
             TITLECARD_VISIBILITY: defaults.TITLECARD_VISIBILITY,
             COMPASS_VISIBILITY: defaults.COMPASS_VISIBILITY,
             MINIMAP_VISIBILITY: defaults.MINIMAP_VISIBILITY,
