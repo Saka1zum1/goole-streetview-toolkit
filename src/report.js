@@ -323,6 +323,51 @@ const HIDE_UI_CSS = `${HIDE_UI_SELECTORS} {
 display: none !important;
 }`;
 
+const STREETVIEW_CHROME_VISIBILITY = [
+    { key: 'TITLECARD_VISIBILITY', selectors: ['[jsaction*="titlecard.main"]', '.tGgADf'] },
+    { key: 'COMPASS_VISIBILITY', selectors: ['[jsaction*="compass.main"]'] },
+    { key: 'MINIMAP_VISIBILITY', selectors: ['.pEO5hf'] },
+    { key: 'SEARCH_BAR_VISIBILITY', selectors: ['.UL7Qtf [role="search"]'] },
+    { key: 'COPYRIGHT_BAR_VISIBILITY', selectors: ['.OFa6ce'] },
+    { key: 'ZOOM_CONTROL_VISIBILITY', selectors: ['[jsaction*="zoom.onPointerOut"]'] },
+    { key: 'TOP_BAR_VISIBILITY', selectors: ['.mYn9J'] },
+    { key: 'GOOGLE_LOGO_VISIBILITY', selectors: ['.kpX1dc'] },
+    { key: 'IMAGERY_BAR_VISIBILITY', selectors: ['.WzvKIe'] },
+];
+
+let streetViewChromeStyle = null;
+let streetViewChromeStyleKey = '';
+
+function applyStreetViewChromeVisibility() {
+    const hidden = STREETVIEW_CHROME_VISIBILITY.filter((item) => CONFIG[item.key] === false);
+    const key = hidden.map((item) => item.key).join(',');
+    if (key === streetViewChromeStyleKey) return;
+    streetViewChromeStyleKey = key;
+    if (streetViewChromeStyle) {
+        streetViewChromeStyle.remove();
+        streetViewChromeStyle = null;
+    }
+    if (!hidden.length) return;
+    const css = hidden.map((item) => item.selectors.join(',\n')).join(',\n') + ' {\ndisplay: none !important;\n}';
+    streetViewChromeStyle = GM_addStyle(css);
+}
+
+function toggleMinimapSplit() {
+    const visible = (el) => {
+        if (!el) return false;
+        const box = el.getBoundingClientRect();
+        return box.width > 0 && box.height > 0 && getComputedStyle(el).display !== 'none';
+    };
+    const expand = document.querySelector('button[jsaction*="click:minimap.split"]');
+    const collapse = document.querySelector('button[jsaction*="minimap.splitClose"]');
+    const btn = visible(expand) ? expand : (visible(collapse) ? collapse : null);
+    if (!btn) {
+        showToast('Minimap Unavailable ❌');
+        return;
+    }
+    btn.click();
+}
+
 let hideUiClosedDrawer = false;
 let hideUiDrawerSyncTimer = 0;
 let hideUiDrawerSyncUntil = 0;

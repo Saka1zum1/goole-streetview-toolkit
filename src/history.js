@@ -363,6 +363,41 @@ function touchStreetViewVisit(location, pov) {
     scheduleHistorySave(1500);
 }
 
+function bookmarkCurrentStreetView(location, pov) {
+    if (!location || !location.panoId) return { ok: false, reason: 'No panorama metadata' };
+    const state = loadHistoryState();
+    const now = Date.now();
+    let rec = state.byId.get(location.panoId) || findHistoryByCoord(state, location.lat, location.lng, null);
+    if (rec && rec.id !== location.panoId) {
+        const oldId = rec.id;
+        state.byId.delete(oldId);
+        state.seen = state.seen.filter((id) => id !== oldId);
+        state.books = state.books.map((id) => id === oldId ? location.panoId : id);
+        rec.id = location.panoId;
+    }
+    rec = rec || { id: location.panoId, bookAt: 0 };
+    rec.lat = location.lat;
+    rec.lng = location.lng;
+    rec.heading = historyPov({ heading: pov && pov.heading != null ? pov.heading : (location.heading || location.originHeading) }).heading;
+    rec.pitch = historyPov({ pitch: pov && pov.pitch != null ? pov.pitch : location.pitch }).pitch;
+    rec.zoom = historyPov({ zoom: pov && pov.zoom != null ? pov.zoom : location.zoom }).zoom;
+    rec.region = location.region || rec.region || '';
+    rec.locality = location.locality || rec.locality || '';
+    rec.w = location.worldsize ? location.worldsize[1] : rec.w;
+    rec.h = location.worldsize ? location.worldsize[0] : rec.h;
+    rec.type = typeof panoType === 'number' ? panoType : (rec.type || 2);
+    rec.year = location.year || rec.year || 0;
+    rec.month = location.month || rec.month || 0;
+    rec.seenAt = rec.seenAt || now;
+    state.byId.set(rec.id, rec);
+    if (!state.seen.includes(rec.id)) state.seen = [rec.id, ...state.seen];
+    const already = !!rec.bookAt;
+    rec.bookAt = rec.bookAt || now;
+    state.books = [rec.id, ...state.books.filter((id) => id !== rec.id)];
+    persistHistoryState();
+    return { ok: true, already: already };
+}
+
 function setHistoryBookmark(ids, on) {
     const state = loadHistoryState();
     const now = Date.now();

@@ -32,7 +32,7 @@
 // @description:ar     وقت التصوير | تنزيل البانوراما | السجل | نسخ بيانات وصفية | استيراد MMA
 // @description:pt-BR  Hora exata | Baixar panoramas | Histórico | Copiar metadados | Importar MMA
 // @namespace    https://greasyfork.org/users/1179204
-// @version      3.0.4.1
+// @version      3.0.5
 // @author       KaKa
 // @license      MIT
 // @include      *://maps.google.com/*

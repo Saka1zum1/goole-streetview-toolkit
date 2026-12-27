@@ -100,6 +100,16 @@ const DEFAULT_CONFIG={
     POI_VISIBILITY:true,
     GROUND_ARROW_VISIBILITY: true,
     GROUND_CROSS_VISIBILITY: true,
+    POINTER_BOX_VISIBILITY: true,
+    TITLECARD_VISIBILITY: true,
+    COMPASS_VISIBILITY: true,
+    MINIMAP_VISIBILITY: true,
+    SEARCH_BAR_VISIBILITY: true,
+    COPYRIGHT_BAR_VISIBILITY: true,
+    ZOOM_CONTROL_VISIBILITY: true,
+    TOP_BAR_VISIBILITY: true,
+    GOOGLE_LOGO_VISIBILITY: true,
+    IMAGERY_BAR_VISIBILITY: true,
     COVERAGE_PREFERENCE: 0,
     OSM_ADDRESS:false,
     COVERAGE_STYLE: { ...DEFAULT_COVERAGE_STYLE },
@@ -134,6 +144,8 @@ const DEFAULT_CONFIG={
         copyLink: { enabled: true, key: 'c', shift: false, ctrl: false, alt: false, meta: false },
         updateReport: { enabled: true, key: 'v', shift: false, ctrl: false, alt: false, meta: false, shiftOptional: true },
         copyMeta: { enabled: true, key: 'r', shift: false, ctrl: false, alt: false, meta: false },
+        bookmarkLocation: { enabled: true, key: 's', shift: true, ctrl: false, alt: false, meta: false, shiftOrMeta: true },
+        toggleMinimapSplit: { enabled: true, key: 'q', shift: false, ctrl: false, alt: false, meta: false },
     },
 };
 
@@ -147,6 +159,8 @@ const KEYBIND_ACTIONS = [
     { id: 'copyLink', label: 'Copy short link' },
     { id: 'updateReport', label: 'Generate update report' },
     { id: 'copyMeta', label: 'Copy metadata' },
+    { id: 'bookmarkLocation', label: 'Bookmark current location' },
+    { id: 'toggleMinimapSplit', label: 'Toggle minimap fullscreen' },
 ];
 
 const CORE_SERVICE_FLAGS = [

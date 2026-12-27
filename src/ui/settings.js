@@ -176,6 +176,16 @@ function fillSettingsForm(root, cfg) {
     setCheck('svt-set-poi', cfg.POI_VISIBILITY);
     setCheck('svt-set-ground-arrow', cfg.GROUND_ARROW_VISIBILITY !== false);
     setCheck('svt-set-ground-cross', cfg.GROUND_CROSS_VISIBILITY !== false);
+    setCheck('svt-set-pointer-box', cfg.POINTER_BOX_VISIBILITY !== false);
+    setCheck('svt-set-titlecard', cfg.TITLECARD_VISIBILITY !== false);
+    setCheck('svt-set-compass', cfg.COMPASS_VISIBILITY !== false);
+    setCheck('svt-set-minimap', cfg.MINIMAP_VISIBILITY !== false);
+    setCheck('svt-set-search-bar', cfg.SEARCH_BAR_VISIBILITY !== false);
+    setCheck('svt-set-copyright', cfg.COPYRIGHT_BAR_VISIBILITY !== false);
+    setCheck('svt-set-zoom-control', cfg.ZOOM_CONTROL_VISIBILITY !== false);
+    setCheck('svt-set-top-bar', cfg.TOP_BAR_VISIBILITY !== false);
+    setCheck('svt-set-google-logo', cfg.GOOGLE_LOGO_VISIBILITY !== false);
+    setCheck('svt-set-imagery', cfg.IMAGERY_BAR_VISIBILITY !== false);
     setCheck('svt-set-unofficial', cfg.UNOFFICIAL_COVERAGE);
     set('svt-set-filter', (cfg.COVERAGE_STYLE && cfg.COVERAGE_STYLE.filter) || 'all');
     set('svt-set-pegman', cfg.PEGMAN_STYLE || 'auto');
@@ -260,6 +270,16 @@ function readSettingsForm(root) {
         POI_VISIBILITY: checked('svt-set-poi'),
         GROUND_ARROW_VISIBILITY: checked('svt-set-ground-arrow'),
         GROUND_CROSS_VISIBILITY: checked('svt-set-ground-cross'),
+        POINTER_BOX_VISIBILITY: checked('svt-set-pointer-box'),
+        TITLECARD_VISIBILITY: checked('svt-set-titlecard'),
+        COMPASS_VISIBILITY: checked('svt-set-compass'),
+        MINIMAP_VISIBILITY: checked('svt-set-minimap'),
+        SEARCH_BAR_VISIBILITY: checked('svt-set-search-bar'),
+        COPYRIGHT_BAR_VISIBILITY: checked('svt-set-copyright'),
+        ZOOM_CONTROL_VISIBILITY: checked('svt-set-zoom-control'),
+        TOP_BAR_VISIBILITY: checked('svt-set-top-bar'),
+        GOOGLE_LOGO_VISIBILITY: checked('svt-set-google-logo'),
+        IMAGERY_BAR_VISIBILITY: checked('svt-set-imagery'),
         UNOFFICIAL_COVERAGE: checked('svt-set-unofficial'),
         COVERAGE_PREFERENCE: Number(val('svt-set-coverage')),
         OSM_ADDRESS: checked('svt-set-osm'),
@@ -502,6 +522,16 @@ function showSettingsPopup() {
                         <label class="svt-set-row">Points of interest<span class="svt-set-switch"><input id="svt-set-poi" type="checkbox"><i></i></span></label>
                         <label class="svt-set-row">Ground arrow<span class="svt-set-switch"><input id="svt-set-ground-arrow" type="checkbox"><i></i></span></label>
                         <label class="svt-set-row">Ground cross<span class="svt-set-switch"><input id="svt-set-ground-cross" type="checkbox"><i></i></span></label>
+                        <label class="svt-set-row">Pointer box<span class="svt-set-switch"><input id="svt-set-pointer-box" type="checkbox"><i></i></span></label>
+                        <label class="svt-set-row">Navigation panel<span class="svt-set-switch"><input id="svt-set-titlecard" type="checkbox"><i></i></span></label>
+                        <label class="svt-set-row">Compass<span class="svt-set-switch"><input id="svt-set-compass" type="checkbox"><i></i></span></label>
+                        <label class="svt-set-row">Minimap<span class="svt-set-switch"><input id="svt-set-minimap" type="checkbox"><i></i></span></label>
+                        <label class="svt-set-row">Search bar<span class="svt-set-switch"><input id="svt-set-search-bar" type="checkbox"><i></i></span></label>
+                        <label class="svt-set-row">Copyright bar<span class="svt-set-switch"><input id="svt-set-copyright" type="checkbox"><i></i></span></label>
+                        <label class="svt-set-row">Zoom control<span class="svt-set-switch"><input id="svt-set-zoom-control" type="checkbox"><i></i></span></label>
+                        <label class="svt-set-row">Share and close button<span class="svt-set-switch"><input id="svt-set-top-bar" type="checkbox"><i></i></span></label>
+                        <label class="svt-set-row">Google logo<span class="svt-set-switch"><input id="svt-set-google-logo" type="checkbox"><i></i></span></label>
+                        <label class="svt-set-row">Imagery bar<span class="svt-set-switch"><input id="svt-set-imagery" type="checkbox"><i></i></span></label>
                     </section>
                     <section class="svt-set-pane" data-pane="coverage">
                         <h3>${svtIcon('coverage')}<span>Map overlay</span></h3>
@@ -675,6 +705,7 @@ function showSettingsPopup() {
             GM_setValue('PANO_DETECTIVE_CONFIG', JSON.stringify(next));
             CONFIG = next;
             applyCoverageRuntime(next.COVERAGE_STYLE, prevStyleKey);
+            applyStreetViewChromeVisibility();
             savePegmanStyle(next.PEGMAN_STYLE);
             pruneHistoryState();
             persistHistoryState();
@@ -701,7 +732,7 @@ const SETTINGS_SECTION_FIELDS = {
     measure: ['svt-set-radius', 'svt-set-units'],
     data: ['svt-set-hist-max', 'svt-set-hist-age', 'svt-set-meta-field'],
     animation: ['svt-set-peg-rotate', 'svt-set-peg-dangle', 'svt-set-peg-drop', 'svt-set-snail-speed', 'svt-set-snail-keep'],
-    overlay: ['svt-set-labels', 'svt-set-labels-3d', 'svt-set-poi', 'svt-set-ground-arrow', 'svt-set-ground-cross'],
+    overlay: ['svt-set-labels', 'svt-set-labels-3d', 'svt-set-poi', 'svt-set-ground-arrow', 'svt-set-ground-cross', 'svt-set-pointer-box', 'svt-set-titlecard', 'svt-set-compass', 'svt-set-minimap', 'svt-set-search-bar', 'svt-set-copyright', 'svt-set-zoom-control', 'svt-set-top-bar', 'svt-set-google-logo', 'svt-set-imagery'],
     coverage: ['svt-set-unofficial', 'svt-set-coverage', 'svt-set-filter', 'svt-set-pegman'],
     core: ['svt-set-core-filter', 'svt-set-core-style', 'svt-set-core-history', 'svt-set-core-realtime', 'svt-set-core-minimap-zoom', 'svt-set-core-minimap-cov', 'svt-set-core-measure', 'svt-set-core-pegman', 'svt-set-core-overlay', 'svt-set-core-compare', 'svt-set-core-altitude', 'svt-set-core-mma'],
     integration: ['svt-set-api', 'svt-set-recent', 'svt-set-fullcheck', 'svt-set-nearby', 'svt-set-osm'],
@@ -785,6 +816,16 @@ function restoreSettingsSection(root) {
             POI_VISIBILITY: DEFAULT_CONFIG.POI_VISIBILITY,
             GROUND_ARROW_VISIBILITY: DEFAULT_CONFIG.GROUND_ARROW_VISIBILITY,
             GROUND_CROSS_VISIBILITY: DEFAULT_CONFIG.GROUND_CROSS_VISIBILITY,
+            POINTER_BOX_VISIBILITY: DEFAULT_CONFIG.POINTER_BOX_VISIBILITY,
+            TITLECARD_VISIBILITY: DEFAULT_CONFIG.TITLECARD_VISIBILITY,
+            COMPASS_VISIBILITY: DEFAULT_CONFIG.COMPASS_VISIBILITY,
+            MINIMAP_VISIBILITY: DEFAULT_CONFIG.MINIMAP_VISIBILITY,
+            SEARCH_BAR_VISIBILITY: DEFAULT_CONFIG.SEARCH_BAR_VISIBILITY,
+            COPYRIGHT_BAR_VISIBILITY: DEFAULT_CONFIG.COPYRIGHT_BAR_VISIBILITY,
+            ZOOM_CONTROL_VISIBILITY: DEFAULT_CONFIG.ZOOM_CONTROL_VISIBILITY,
+            TOP_BAR_VISIBILITY: DEFAULT_CONFIG.TOP_BAR_VISIBILITY,
+            GOOGLE_LOGO_VISIBILITY: DEFAULT_CONFIG.GOOGLE_LOGO_VISIBILITY,
+            IMAGERY_BAR_VISIBILITY: DEFAULT_CONFIG.IMAGERY_BAR_VISIBILITY,
             UNOFFICIAL_COVERAGE: DEFAULT_CONFIG.UNOFFICIAL_COVERAGE,
             COVERAGE_PREFERENCE: DEFAULT_CONFIG.COVERAGE_PREFERENCE,
             COVERAGE_STYLE: { ...CONFIG.COVERAGE_STYLE, filter: DEFAULT_CONFIG.COVERAGE_STYLE.filter },
@@ -850,6 +891,16 @@ function pickSectionDefaults(section, defaults) {
             POI_VISIBILITY: defaults.POI_VISIBILITY,
             GROUND_ARROW_VISIBILITY: defaults.GROUND_ARROW_VISIBILITY,
             GROUND_CROSS_VISIBILITY: defaults.GROUND_CROSS_VISIBILITY,
+            POINTER_BOX_VISIBILITY: defaults.POINTER_BOX_VISIBILITY,
+            TITLECARD_VISIBILITY: defaults.TITLECARD_VISIBILITY,
+            COMPASS_VISIBILITY: defaults.COMPASS_VISIBILITY,
+            MINIMAP_VISIBILITY: defaults.MINIMAP_VISIBILITY,
+            SEARCH_BAR_VISIBILITY: defaults.SEARCH_BAR_VISIBILITY,
+            COPYRIGHT_BAR_VISIBILITY: defaults.COPYRIGHT_BAR_VISIBILITY,
+            ZOOM_CONTROL_VISIBILITY: defaults.ZOOM_CONTROL_VISIBILITY,
+            TOP_BAR_VISIBILITY: defaults.TOP_BAR_VISIBILITY,
+            GOOGLE_LOGO_VISIBILITY: defaults.GOOGLE_LOGO_VISIBILITY,
+            IMAGERY_BAR_VISIBILITY: defaults.IMAGERY_BAR_VISIBILITY,
         };
     }
     if (section === 'coverage') {

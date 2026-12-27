@@ -2,7 +2,7 @@
 
 本文是仓库的开发入口，描述模块结构、运行时、主要 UI 和构建约定。页面内部对象与路径另见 [google-street-view-internals.md](google-street-view-internals.md)，历史对比另见 [kakao-street-view-compare.md](kakao-street-view-compare.md)。
 
-脚本版本以 `src/userscript-header.js` 的 `@version` 为准（当前 `3.0.3.1`）；构建会同步 `package.json`。
+脚本版本以 `src/userscript-header.js` 的 `@version` 为准（当前 `3.0.4.1`）；构建会同步 `package.json`。
 
 ## 1. 项目与交付物
 
@@ -104,7 +104,7 @@ docs/
 - Measure：搜索半径、长度单位。
 - Data：历史容量与保存时长、复制 metadata 字段。
 - Animation：Pegman/蜗牛速度与是否保持蜗牛位置。
-- Street View overlay：道路标签、3D 路名、POI、地面导航箭头、地面目标交叉锚点。
+- Street View overlay：道路标签、3D 路名、POI、地面导航箭头、地面目标交叉锚点、Pointer box，以及导航面板、指南针、街景小地图、搜索栏、版权栏、缩放控件、分享/关闭顶栏、Google logo、Imagery 栏的显示开关。
 - Map overlay：非官方覆盖、覆盖偏好与过滤、Pegman 皮肤。
 - Core：齿轮图标。开关占用内存或影响实时性能的核心服务：Coverage line filter、Coverage line style customizer、Auto history、Realtime exact time、Minimap zoom unlock、Minimap coverage tiles、Minimap measure、Pegman style replacement、Street View overlay hooks、History compare、Altitude and generation、MMA map prefetch。Realtime exact time 默认关闭；其余默认开启。关闭后对应轮询、Worker 改写、历史写入或对比会话不再运行。部分 document-start 钩子需刷新页面后才完全卸载。
 - History：Seen / Bookmark 列表、搜索、批量操作。
@@ -117,6 +117,10 @@ Save configuration 仍播放提交高亮动画并更新状态文案，不再自�
 Street View overlay 中关闭 Ground arrow 时跳过 `drawElements` / `drawElementsInstanced` 的 `count === 12 || count === 150`，以及 `drawArrays` 的 `count === 50`（圆盘）和 `count === 6`（箭头）。
 
 关闭 Ground cross 时，索引绘制保留 `count === 6` 的判断。非索引绘制通过 `useProgram` 跟踪每个 WebGL 上下文的当前程序，按 `vert`、`matrixClipFromModel` 和 `color` 识别地面导航程序并缓存结果。只跳过该程序的 `drawArrays` / `drawArraysInstanced` 中从 0 开始的四顶点 `TRIANGLE_FAN`（叉号及阴影），不依赖缓冲区字节数。
+
+关闭 Pointer box 时，对 `drawElements` / `drawElementsInstanced` 以及非 Ground cross 的 `drawArrays` / `drawArraysInstanced` 统一跳过 `count === 4`，用于隐藏道路悬停时的指针方框，而不影响 Ground cross 的四顶点扇形绘制。
+
+Street View overlay 中关闭某项 chrome 显示时，`applyStreetViewChromeVisibility()` 用 CSS 隐藏对应节点：导航面板 `[jsaction*="titlecard.main"]` / `.tGgADf`，指南针 `[jsaction*="compass.main"]`，街景小地图 `.pEO5hf`，搜索栏 `.UL7Qtf [role="search"]`，版权栏 `.OFa6ce`，缩放控件 `[jsaction*="zoom.onPointerOut"]`，分享/关闭顶栏 `.mYn9J`，Google logo `.kpX1dc`，Imagery 栏 `.WzvKIe`。这些开关默认开启；保存配置后立即生效，轮询也会按当前配置重放。
 
 面板默认宽度 `min(920px, 视口)`，打开时默认显示 **Core** 分区。右侧、底边和右下角可拖动调整宽高，尺寸写入 `SVT_SET_SIZE`。导航上方有设置搜索框：关键词与分区 `data-section`、导航按钮文字或分区 `h3` 标题匹配时，切换到该分区并显示其下全部配置项（不做字段过滤）；否则按标签文字过滤字段并跳转到首个匹配分区。控件沿用设置面板深色 HUD 风格。`.svt-set-pegman` 放在标题栏左侧，避免与导航和 History 列表重叠。标题栏不再放置罗盘装饰。
 
@@ -160,7 +164,7 @@ Street View overlay 中关闭 Ground arrow 时跳过 `drawElements` / `drawEleme
 
 持久化只保留 lat/lng、heading/pitch/zoom、region、locality、seenAt、bookAt、全景宽高、panoType、年月。同一 panoId，或 lat/lng 小数点后前五位完全相同，都只保留一条。加载、列出、写入时都会去重并写回存储，POV 取最近一次。经纬度先按 1e6 收成整数，再取前五位小数做地点键，避免浮点误差漏判。角度按 100 缩放，时间存秒。地址写入 intern 表，重复地名只存一份。缩略图不落盘，按最后浏览的 heading/pitch/zoom 请求 thumbnail；缺少或非法 POV 时使用 heading `0`、pitch `0`、zoom `0`。缩略图以 `.svt-hist-thumb` 铺在行内，失败后再用默认 POV 重试。
 
-Seen 按最近浏览时间倒序，并按 Today / Yesterday / 日期分组。超过 `HISTORY_MAX` 时按 LRU 丢掉最旧的未见收藏记录；超过 `HISTORY_MAX_AGE_DAYS`（0 为不限期）同样只清 Seen。Bookmark 独立保留，删除 Seen 不会删收藏。
+Seen 按最近浏览时间倒序，并按 Today / Yesterday / 日期分组。超过 `HISTORY_MAX` 时按 LRU 丢掉最旧的未见收藏记录；超过 `HISTORY_MAX_AGE_DAYS`（0 为不限期）同样只清 Seen。Bookmark 独立保留，删除 Seen 不会删收藏。快捷键 `bookmarkLocation` 调用 `bookmarkCurrentStreetView()`：若当前 pano 尚未入库则先写入记录，再标记收藏。
 
 每条 Seen 显示 `locality, region`（过长省略）、上次浏览时间，以及进入、复制短链、上传 MMA、下载全景、收藏、删除。Bookmark 显示收藏时间，并用上传 MMA、下载全景替换收藏按钮和上次浏览时间。点击行即可选中，不再使用行内复选框；点击日期分组标题可切换该组全选。搜索按地址过滤。支持全选、反选，以及按 Today / Yesterday / 7 天 / 30 天选中。Seen / Bookmark 使用下划线页签，工具栏不铺底色，窄面板时按钮换行。工具栏显示已选数量。面板宽度不足 640 px 或视口变窄时，History 行改为单列，操作按钮加大并可换行。History 分区图标采用逆时针时钟样式。
 
@@ -183,6 +187,8 @@ Keybinds 中 `copyMeta` 默认 `R`。General 用下拉选择其中一个字段�
 - `exactTime`：默认 `T`，执行与日历按钮相同的精确拍摄时间查询。
 - `copyMeta`：默认 `R`。
 - `hideUi`：默认 `H`。隐藏界面时若侧栏打开则触发 Maps 的 `drawer.close`，并在界面保持隐藏期间按 `.w6VYqd` 的可见宽度重试收起；恢复时再展开。搜索框、标题卡、小地图与工具按钮等其余 chrome 仍用 CSS 隐藏。
+- `bookmarkLocation`：默认 `Shift 或 Meta + S`。把当前街景写入 History 收藏；成功、已收藏或失败时用 `showToast()` 提示。Auto history 关闭时仍可收藏。
+- `toggleMinimapSplit`：默认 `Q`。小地图收起时点击可见的 `button[jsaction*="click:minimap.split"]` 展开；展开后该按钮被隐藏，再按则点击可见的 `button[jsaction*="minimap.splitClose"]` 收回。找不到按钮时提示失败。
 
 ## 7. 弹窗与下载面板
 

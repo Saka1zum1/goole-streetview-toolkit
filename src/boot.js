@@ -42,6 +42,7 @@ function onPageLoad() {
 }
 
 if (!pageLoaded) {
+    applyStreetViewChromeVisibility();
     if (document.readyState === 'complete') {
         onPageLoad();
     } else {
@@ -57,6 +58,7 @@ if (!pageLoaded) {
                     refreshMinimapCoverageTiles();
                 }
                 syncCoverageBarVisibility();
+                applyStreetViewChromeVisibility();
                 applyPegmanStyle();
                 if (coreServiceOn('CORE_MINIMAP_MEASURE')) syncMinimapMeasureLifecycle();
             }
@@ -194,6 +196,29 @@ let onKeyDown = async (e) => {
     if (matchKeybind(e, binds.copyMeta)) {
         e.stopImmediatePropagation();
         await copyStreetViewMetadata();
+    }
+
+    if (matchKeybind(e, binds.bookmarkLocation)) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        if (e.repeat) return;
+        try {
+            const result = bookmarkCurrentStreetView(LOCATION, {
+                heading: LOCATION && LOCATION.heading,
+                pitch: LOCATION && LOCATION.pitch,
+                zoom: LOCATION && LOCATION.zoom,
+            });
+            if (!result.ok) showToast('Bookmark Failed ❌');
+            else showToast(result.already ? 'Already Bookmarked ✔️' : 'Bookmark Succeeded ✔️');
+        } catch (err) {
+            showToast('Bookmark Failed ❌');
+        }
+    }
+
+    if (matchKeybind(e, binds.toggleMinimapSplit)) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        if (!e.repeat) toggleMinimapSplit();
     }
 
 }

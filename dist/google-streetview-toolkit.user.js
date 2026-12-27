@@ -32,7 +32,7 @@
 // @description:ar     وقت التصوير | تنزيل البانوراما | السجل | نسخ بيانات وصفية | استيراد MMA
 // @description:pt-BR  Hora exata | Baixar panoramas | Histórico | Copiar metadados | Importar MMA
 // @namespace    https://greasyfork.org/users/1179204
-// @version      3.0.4.1
+// @version      3.0.5
 // @author       KaKa
 // @license      MIT
 // @include      *://maps.google.com/*
@@ -160,6 +160,16 @@ const DEFAULT_CONFIG={
     POI_VISIBILITY:true,
     GROUND_ARROW_VISIBILITY: true,
     GROUND_CROSS_VISIBILITY: true,
+    POINTER_BOX_VISIBILITY: true,
+    TITLECARD_VISIBILITY: true,
+    COMPASS_VISIBILITY: true,
+    MINIMAP_VISIBILITY: true,
+    SEARCH_BAR_VISIBILITY: true,
+    COPYRIGHT_BAR_VISIBILITY: true,
+    ZOOM_CONTROL_VISIBILITY: true,
+    TOP_BAR_VISIBILITY: true,
+    GOOGLE_LOGO_VISIBILITY: true,
+    IMAGERY_BAR_VISIBILITY: true,
     COVERAGE_PREFERENCE: 0,
     OSM_ADDRESS:false,
     COVERAGE_STYLE: { ...DEFAULT_COVERAGE_STYLE },
@@ -194,6 +204,8 @@ const DEFAULT_CONFIG={
         copyLink: { enabled: true, key: 'c', shift: false, ctrl: false, alt: false, meta: false },
         updateReport: { enabled: true, key: 'v', shift: false, ctrl: false, alt: false, meta: false, shiftOptional: true },
         copyMeta: { enabled: true, key: 'r', shift: false, ctrl: false, alt: false, meta: false },
+        bookmarkLocation: { enabled: true, key: 's', shift: true, ctrl: false, alt: false, meta: false, shiftOrMeta: true },
+        toggleMinimapSplit: { enabled: true, key: 'q', shift: false, ctrl: false, alt: false, meta: false },
     },
 };
 
@@ -207,6 +219,8 @@ const KEYBIND_ACTIONS = [
     { id: 'copyLink', label: 'Copy short link' },
     { id: 'updateReport', label: 'Generate update report' },
     { id: 'copyMeta', label: 'Copy metadata' },
+    { id: 'bookmarkLocation', label: 'Bookmark current location' },
+    { id: 'toggleMinimapSplit', label: 'Toggle minimap fullscreen' },
 ];
 
 const CORE_SERVICE_FLAGS = [
@@ -839,6 +853,41 @@ function touchStreetViewVisit(location, pov) {
     scheduleHistorySave(1500);
 }
 
+function bookmarkCurrentStreetView(location, pov) {
+    if (!location || !location.panoId) return { ok: false, reason: 'No panorama metadata' };
+    const state = loadHistoryState();
+    const now = Date.now();
+    let rec = state.byId.get(location.panoId) || findHistoryByCoord(state, location.lat, location.lng, null);
+    if (rec && rec.id !== location.panoId) {
+        const oldId = rec.id;
+        state.byId.delete(oldId);
+        state.seen = state.seen.filter((id) => id !== oldId);
+        state.books = state.books.map((id) => id === oldId ? location.panoId : id);
+        rec.id = location.panoId;
+    }
+    rec = rec || { id: location.panoId, bookAt: 0 };
+    rec.lat = location.lat;
+    rec.lng = location.lng;
+    rec.heading = historyPov({ heading: pov && pov.heading != null ? pov.heading : (location.heading || location.originHeading) }).heading;
+    rec.pitch = historyPov({ pitch: pov && pov.pitch != null ? pov.pitch : location.pitch }).pitch;
+    rec.zoom = historyPov({ zoom: pov && pov.zoom != null ? pov.zoom : location.zoom }).zoom;
+    rec.region = location.region || rec.region || '';
+    rec.locality = location.locality || rec.locality || '';
+    rec.w = location.worldsize ? location.worldsize[1] : rec.w;
+    rec.h = location.worldsize ? location.worldsize[0] : rec.h;
+    rec.type = typeof panoType === 'number' ? panoType : (rec.type || 2);
+    rec.year = location.year || rec.year || 0;
+    rec.month = location.month || rec.month || 0;
+    rec.seenAt = rec.seenAt || now;
+    state.byId.set(rec.id, rec);
+    if (!state.seen.includes(rec.id)) state.seen = [rec.id, ...state.seen];
+    const already = !!rec.bookAt;
+    rec.bookAt = rec.bookAt || now;
+    state.books = [rec.id, ...state.books.filter((id) => id !== rec.id)];
+    persistHistoryState();
+    return { ok: true, already: already };
+}
+
 function setHistoryBookmark(ids, on) {
     const state = loadHistoryState();
     const now = Date.now();
@@ -1127,6 +1176,16 @@ function fillSettingsForm(root, cfg) {
     setCheck('svt-set-poi', cfg.POI_VISIBILITY);
     setCheck('svt-set-ground-arrow', cfg.GROUND_ARROW_VISIBILITY !== false);
     setCheck('svt-set-ground-cross', cfg.GROUND_CROSS_VISIBILITY !== false);
+    setCheck('svt-set-pointer-box', cfg.POINTER_BOX_VISIBILITY !== false);
+    setCheck('svt-set-titlecard', cfg.TITLECARD_VISIBILITY !== false);
+    setCheck('svt-set-compass', cfg.COMPASS_VISIBILITY !== false);
+    setCheck('svt-set-minimap', cfg.MINIMAP_VISIBILITY !== false);
+    setCheck('svt-set-search-bar', cfg.SEARCH_BAR_VISIBILITY !== false);
+    setCheck('svt-set-copyright', cfg.COPYRIGHT_BAR_VISIBILITY !== false);
+    setCheck('svt-set-zoom-control', cfg.ZOOM_CONTROL_VISIBILITY !== false);
+    setCheck('svt-set-top-bar', cfg.TOP_BAR_VISIBILITY !== false);
+    setCheck('svt-set-google-logo', cfg.GOOGLE_LOGO_VISIBILITY !== false);
+    setCheck('svt-set-imagery', cfg.IMAGERY_BAR_VISIBILITY !== false);
     setCheck('svt-set-unofficial', cfg.UNOFFICIAL_COVERAGE);
     set('svt-set-filter', (cfg.COVERAGE_STYLE && cfg.COVERAGE_STYLE.filter) || 'all');
     set('svt-set-pegman', cfg.PEGMAN_STYLE || 'auto');
@@ -1211,6 +1270,16 @@ function readSettingsForm(root) {
         POI_VISIBILITY: checked('svt-set-poi'),
         GROUND_ARROW_VISIBILITY: checked('svt-set-ground-arrow'),
         GROUND_CROSS_VISIBILITY: checked('svt-set-ground-cross'),
+        POINTER_BOX_VISIBILITY: checked('svt-set-pointer-box'),
+        TITLECARD_VISIBILITY: checked('svt-set-titlecard'),
+        COMPASS_VISIBILITY: checked('svt-set-compass'),
+        MINIMAP_VISIBILITY: checked('svt-set-minimap'),
+        SEARCH_BAR_VISIBILITY: checked('svt-set-search-bar'),
+        COPYRIGHT_BAR_VISIBILITY: checked('svt-set-copyright'),
+        ZOOM_CONTROL_VISIBILITY: checked('svt-set-zoom-control'),
+        TOP_BAR_VISIBILITY: checked('svt-set-top-bar'),
+        GOOGLE_LOGO_VISIBILITY: checked('svt-set-google-logo'),
+        IMAGERY_BAR_VISIBILITY: checked('svt-set-imagery'),
         UNOFFICIAL_COVERAGE: checked('svt-set-unofficial'),
         COVERAGE_PREFERENCE: Number(val('svt-set-coverage')),
         OSM_ADDRESS: checked('svt-set-osm'),
@@ -1453,6 +1522,16 @@ function showSettingsPopup() {
                         <label class="svt-set-row">Points of interest<span class="svt-set-switch"><input id="svt-set-poi" type="checkbox"><i></i></span></label>
                         <label class="svt-set-row">Ground arrow<span class="svt-set-switch"><input id="svt-set-ground-arrow" type="checkbox"><i></i></span></label>
                         <label class="svt-set-row">Ground cross<span class="svt-set-switch"><input id="svt-set-ground-cross" type="checkbox"><i></i></span></label>
+                        <label class="svt-set-row">Pointer box<span class="svt-set-switch"><input id="svt-set-pointer-box" type="checkbox"><i></i></span></label>
+                        <label class="svt-set-row">Navigation panel<span class="svt-set-switch"><input id="svt-set-titlecard" type="checkbox"><i></i></span></label>
+                        <label class="svt-set-row">Compass<span class="svt-set-switch"><input id="svt-set-compass" type="checkbox"><i></i></span></label>
+                        <label class="svt-set-row">Minimap<span class="svt-set-switch"><input id="svt-set-minimap" type="checkbox"><i></i></span></label>
+                        <label class="svt-set-row">Search bar<span class="svt-set-switch"><input id="svt-set-search-bar" type="checkbox"><i></i></span></label>
+                        <label class="svt-set-row">Copyright bar<span class="svt-set-switch"><input id="svt-set-copyright" type="checkbox"><i></i></span></label>
+                        <label class="svt-set-row">Zoom control<span class="svt-set-switch"><input id="svt-set-zoom-control" type="checkbox"><i></i></span></label>
+                        <label class="svt-set-row">Share and close button<span class="svt-set-switch"><input id="svt-set-top-bar" type="checkbox"><i></i></span></label>
+                        <label class="svt-set-row">Google logo<span class="svt-set-switch"><input id="svt-set-google-logo" type="checkbox"><i></i></span></label>
+                        <label class="svt-set-row">Imagery bar<span class="svt-set-switch"><input id="svt-set-imagery" type="checkbox"><i></i></span></label>
                     </section>
                     <section class="svt-set-pane" data-pane="coverage">
                         <h3>${svtIcon('coverage')}<span>Map overlay</span></h3>
@@ -1626,6 +1705,7 @@ function showSettingsPopup() {
             GM_setValue('PANO_DETECTIVE_CONFIG', JSON.stringify(next));
             CONFIG = next;
             applyCoverageRuntime(next.COVERAGE_STYLE, prevStyleKey);
+            applyStreetViewChromeVisibility();
             savePegmanStyle(next.PEGMAN_STYLE);
             pruneHistoryState();
             persistHistoryState();
@@ -1652,7 +1732,7 @@ const SETTINGS_SECTION_FIELDS = {
     measure: ['svt-set-radius', 'svt-set-units'],
     data: ['svt-set-hist-max', 'svt-set-hist-age', 'svt-set-meta-field'],
     animation: ['svt-set-peg-rotate', 'svt-set-peg-dangle', 'svt-set-peg-drop', 'svt-set-snail-speed', 'svt-set-snail-keep'],
-    overlay: ['svt-set-labels', 'svt-set-labels-3d', 'svt-set-poi', 'svt-set-ground-arrow', 'svt-set-ground-cross'],
+    overlay: ['svt-set-labels', 'svt-set-labels-3d', 'svt-set-poi', 'svt-set-ground-arrow', 'svt-set-ground-cross', 'svt-set-pointer-box', 'svt-set-titlecard', 'svt-set-compass', 'svt-set-minimap', 'svt-set-search-bar', 'svt-set-copyright', 'svt-set-zoom-control', 'svt-set-top-bar', 'svt-set-google-logo', 'svt-set-imagery'],
     coverage: ['svt-set-unofficial', 'svt-set-coverage', 'svt-set-filter', 'svt-set-pegman'],
     core: ['svt-set-core-filter', 'svt-set-core-style', 'svt-set-core-history', 'svt-set-core-realtime', 'svt-set-core-minimap-zoom', 'svt-set-core-minimap-cov', 'svt-set-core-measure', 'svt-set-core-pegman', 'svt-set-core-overlay', 'svt-set-core-compare', 'svt-set-core-altitude', 'svt-set-core-mma'],
     integration: ['svt-set-api', 'svt-set-recent', 'svt-set-fullcheck', 'svt-set-nearby', 'svt-set-osm'],
@@ -1736,6 +1816,16 @@ function restoreSettingsSection(root) {
             POI_VISIBILITY: DEFAULT_CONFIG.POI_VISIBILITY,
             GROUND_ARROW_VISIBILITY: DEFAULT_CONFIG.GROUND_ARROW_VISIBILITY,
             GROUND_CROSS_VISIBILITY: DEFAULT_CONFIG.GROUND_CROSS_VISIBILITY,
+            POINTER_BOX_VISIBILITY: DEFAULT_CONFIG.POINTER_BOX_VISIBILITY,
+            TITLECARD_VISIBILITY: DEFAULT_CONFIG.TITLECARD_VISIBILITY,
+            COMPASS_VISIBILITY: DEFAULT_CONFIG.COMPASS_VISIBILITY,
+            MINIMAP_VISIBILITY: DEFAULT_CONFIG.MINIMAP_VISIBILITY,
+            SEARCH_BAR_VISIBILITY: DEFAULT_CONFIG.SEARCH_BAR_VISIBILITY,
+            COPYRIGHT_BAR_VISIBILITY: DEFAULT_CONFIG.COPYRIGHT_BAR_VISIBILITY,
+            ZOOM_CONTROL_VISIBILITY: DEFAULT_CONFIG.ZOOM_CONTROL_VISIBILITY,
+            TOP_BAR_VISIBILITY: DEFAULT_CONFIG.TOP_BAR_VISIBILITY,
+            GOOGLE_LOGO_VISIBILITY: DEFAULT_CONFIG.GOOGLE_LOGO_VISIBILITY,
+            IMAGERY_BAR_VISIBILITY: DEFAULT_CONFIG.IMAGERY_BAR_VISIBILITY,
             UNOFFICIAL_COVERAGE: DEFAULT_CONFIG.UNOFFICIAL_COVERAGE,
             COVERAGE_PREFERENCE: DEFAULT_CONFIG.COVERAGE_PREFERENCE,
             COVERAGE_STYLE: { ...CONFIG.COVERAGE_STYLE, filter: DEFAULT_CONFIG.COVERAGE_STYLE.filter },
@@ -1801,6 +1891,16 @@ function pickSectionDefaults(section, defaults) {
             POI_VISIBILITY: defaults.POI_VISIBILITY,
             GROUND_ARROW_VISIBILITY: defaults.GROUND_ARROW_VISIBILITY,
             GROUND_CROSS_VISIBILITY: defaults.GROUND_CROSS_VISIBILITY,
+            POINTER_BOX_VISIBILITY: defaults.POINTER_BOX_VISIBILITY,
+            TITLECARD_VISIBILITY: defaults.TITLECARD_VISIBILITY,
+            COMPASS_VISIBILITY: defaults.COMPASS_VISIBILITY,
+            MINIMAP_VISIBILITY: defaults.MINIMAP_VISIBILITY,
+            SEARCH_BAR_VISIBILITY: defaults.SEARCH_BAR_VISIBILITY,
+            COPYRIGHT_BAR_VISIBILITY: defaults.COPYRIGHT_BAR_VISIBILITY,
+            ZOOM_CONTROL_VISIBILITY: defaults.ZOOM_CONTROL_VISIBILITY,
+            TOP_BAR_VISIBILITY: defaults.TOP_BAR_VISIBILITY,
+            GOOGLE_LOGO_VISIBILITY: defaults.GOOGLE_LOGO_VISIBILITY,
+            IMAGERY_BAR_VISIBILITY: defaults.IMAGERY_BAR_VISIBILITY,
         };
     }
     if (section === 'coverage') {
@@ -4207,6 +4307,51 @@ const HIDE_UI_CSS = `${HIDE_UI_SELECTORS} {
 display: none !important;
 }`;
 
+const STREETVIEW_CHROME_VISIBILITY = [
+    { key: 'TITLECARD_VISIBILITY', selectors: ['[jsaction*="titlecard.main"]', '.tGgADf'] },
+    { key: 'COMPASS_VISIBILITY', selectors: ['[jsaction*="compass.main"]'] },
+    { key: 'MINIMAP_VISIBILITY', selectors: ['.pEO5hf'] },
+    { key: 'SEARCH_BAR_VISIBILITY', selectors: ['.UL7Qtf [role="search"]'] },
+    { key: 'COPYRIGHT_BAR_VISIBILITY', selectors: ['.OFa6ce'] },
+    { key: 'ZOOM_CONTROL_VISIBILITY', selectors: ['[jsaction*="zoom.onPointerOut"]'] },
+    { key: 'TOP_BAR_VISIBILITY', selectors: ['.mYn9J'] },
+    { key: 'GOOGLE_LOGO_VISIBILITY', selectors: ['.kpX1dc'] },
+    { key: 'IMAGERY_BAR_VISIBILITY', selectors: ['.WzvKIe'] },
+];
+
+let streetViewChromeStyle = null;
+let streetViewChromeStyleKey = '';
+
+function applyStreetViewChromeVisibility() {
+    const hidden = STREETVIEW_CHROME_VISIBILITY.filter((item) => CONFIG[item.key] === false);
+    const key = hidden.map((item) => item.key).join(',');
+    if (key === streetViewChromeStyleKey) return;
+    streetViewChromeStyleKey = key;
+    if (streetViewChromeStyle) {
+        streetViewChromeStyle.remove();
+        streetViewChromeStyle = null;
+    }
+    if (!hidden.length) return;
+    const css = hidden.map((item) => item.selectors.join(',\n')).join(',\n') + ' {\ndisplay: none !important;\n}';
+    streetViewChromeStyle = GM_addStyle(css);
+}
+
+function toggleMinimapSplit() {
+    const visible = (el) => {
+        if (!el) return false;
+        const box = el.getBoundingClientRect();
+        return box.width > 0 && box.height > 0 && getComputedStyle(el).display !== 'none';
+    };
+    const expand = document.querySelector('button[jsaction*="click:minimap.split"]');
+    const collapse = document.querySelector('button[jsaction*="minimap.splitClose"]');
+    const btn = visible(expand) ? expand : (visible(collapse) ? collapse : null);
+    if (!btn) {
+        showToast('Minimap Unavailable ❌');
+        return;
+    }
+    btn.click();
+}
+
 let hideUiClosedDrawer = false;
 let hideUiDrawerSyncTimer = 0;
 let hideUiDrawerSyncUntil = 0;
@@ -5135,6 +5280,10 @@ function groundCrossHidden() {
     return streetViewOverlayCoreOn() && (!!isHidden || CONFIG.GROUND_CROSS_VISIBILITY === false);
 }
 
+function pointerBoxHidden() {
+    return streetViewOverlayCoreOn() && (!!isHidden || CONFIG.POINTER_BOX_VISIBILITY === false);
+}
+
 function isStreetViewAugmentationTileUrl(url) {
     try {
         const s = String(url || '');
@@ -5324,6 +5473,10 @@ function installStereoRoadLabelHook() {
                     if (groundCrossHidden()) {
                         if (!isArrays && count === 6) return;
                         if (isArrays && isGroundCrossFan(this, arguments[0], arguments[1], count)) return;
+                    }
+                    if (pointerBoxHidden() && count === 4) {
+                        if (!isArrays) return;
+                        if (!isGroundCrossFan(this, arguments[0], arguments[1], count)) return;
                     }
                 } catch (e) {}
                 return orig.apply(this, arguments);
@@ -9933,6 +10086,7 @@ function onPageLoad() {
 }
 
 if (!pageLoaded) {
+    applyStreetViewChromeVisibility();
     if (document.readyState === 'complete') {
         onPageLoad();
     } else {
@@ -9948,6 +10102,7 @@ if (!pageLoaded) {
                     refreshMinimapCoverageTiles();
                 }
                 syncCoverageBarVisibility();
+                applyStreetViewChromeVisibility();
                 applyPegmanStyle();
                 if (coreServiceOn('CORE_MINIMAP_MEASURE')) syncMinimapMeasureLifecycle();
             }
@@ -10085,6 +10240,29 @@ let onKeyDown = async (e) => {
     if (matchKeybind(e, binds.copyMeta)) {
         e.stopImmediatePropagation();
         await copyStreetViewMetadata();
+    }
+
+    if (matchKeybind(e, binds.bookmarkLocation)) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        if (e.repeat) return;
+        try {
+            const result = bookmarkCurrentStreetView(LOCATION, {
+                heading: LOCATION && LOCATION.heading,
+                pitch: LOCATION && LOCATION.pitch,
+                zoom: LOCATION && LOCATION.zoom,
+            });
+            if (!result.ok) showToast('Bookmark Failed ❌');
+            else showToast(result.already ? 'Already Bookmarked ✔️' : 'Bookmark Succeeded ✔️');
+        } catch (err) {
+            showToast('Bookmark Failed ❌');
+        }
+    }
+
+    if (matchKeybind(e, binds.toggleMinimapSplit)) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        if (!e.repeat) toggleMinimapSplit();
     }
 
 }
