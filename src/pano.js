@@ -239,6 +239,33 @@ function fetchGooglePanoramaSync(mode, key, range, radius) {
     }
 }
 
+async function fetchPanoramaMetadataBatch(panoIds, frontend) {
+    const ids = (panoIds || []).filter(Boolean);
+    if (!ids.length) return [];
+    const url = 'https://maps.googleapis.com/$rpc/google.internal.maps.mapsjs.v1.MapsJsInternalService/GetMetadata';
+    const payload = JSON.stringify([
+        ['apiv3', null, null, null, 'US', null, null, null, null, null, [[0]]],
+        ['en', 'US'],
+        ids.map((id) => [[frontend || (typeof historyPanoFrontend === 'function' ? historyPanoFrontend(id) : 2), id]]),
+        [[1, 2, 3, 4, 8, 6]],
+    ]);
+    const response = await fetch(url, {
+        method: 'POST',
+        headers: {
+            'accept': 'application/json',
+            'content-type': 'application/json+protobuf',
+            'x-user-agent': 'grpc-web-javascript/0.1',
+            'x-client-data': 'CKmdygEIlKHLAQiFoM0BCOXHlDAYvanKARicwc8B',
+        },
+        body: payload,
+        mode: 'cors',
+        credentials: 'omit',
+    });
+    if (!response.ok) return [];
+    const data = await response.json();
+    return Array.isArray(data?.[1]) ? data[1] : [];
+}
+
 function createPayload(mode,key,range,radius) {
     var payload;
     if (mode.startsWith('G')) {

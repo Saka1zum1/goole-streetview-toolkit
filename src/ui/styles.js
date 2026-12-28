@@ -1493,6 +1493,7 @@ linear-gradient(90deg, rgba(122, 244, 255, 0.09) 1px, transparent 1px);
   min-height: 0;
   padding: 18px 22px 8px;
   overflow: auto;
+  overflow-anchor: none;
 }
 #svt-settings .svt-set-pane {
   display: none;
@@ -2005,7 +2006,8 @@ transition-duration: 0.01ms !important;
 #svt-settings .svt-hist-row:hover { border-color:rgba(122,244,255,.32); }
 #svt-settings .svt-hist-row:focus-within { outline:1px solid rgba(122,244,255,.4); }
 #svt-settings .svt-hist-toolbar select { width:auto; min-width:132px; height:30px; border:1px solid rgba(122,244,255,.18); border-radius:8px; background:#091923; color:#eafcff; padding:0 8px; }
-#svt-settings .svt-hist-list { display:flex; flex-direction:column; gap:12px; }
+#svt-settings .svt-hist-list { display:flex; flex-direction:column; gap:12px; overflow-anchor:none; }
+#svt-settings .svt-hist-sentinel { height:1px; width:100%; pointer-events:none; }
 #svt-settings .svt-hist-group {
   border:1px solid transparent;
   border-radius:14px;
@@ -2035,7 +2037,7 @@ transition-duration: 0.01ms !important;
 #svt-settings .svt-hist-group.is-selected header,
 #svt-settings .svt-hist-group.is-selected header button { color:var(--svt-cyan); font-weight:600; }
 #svt-settings .svt-hist-group.is-partial header button { color:#c8e8ef; }
-#svt-settings .svt-hist-row { position:relative; display:grid; grid-template-columns:minmax(0,1fr) auto; gap:10px; align-items:center; min-height:64px; padding:10px 12px; overflow:hidden; border:1px solid rgba(122,244,255,.12); border-radius:12px; background-color:#07141c; cursor:pointer; }
+#svt-settings .svt-hist-row { position:relative; display:grid; grid-template-columns:minmax(0,1fr) auto; gap:10px; align-items:center; min-height:64px; padding:10px 12px; overflow:hidden; border:1px solid rgba(122,244,255,.12); border-radius:12px; background-color:#07141c; cursor:pointer; content-visibility:auto; contain-intrinsic-size:auto 64px; }
 #svt-settings .svt-hist-thumb { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; pointer-events:none; }
 #svt-settings .svt-hist-row::after { content:""; position:absolute; inset:0; background:linear-gradient(90deg, rgba(7,20,28,.92) 0%, rgba(7,20,28,.62) 58%, rgba(7,20,28,.28) 100%); pointer-events:none; }
 #svt-settings .svt-hist-row.is-selected { border-color:rgba(122,244,255,.55); box-shadow:inset 0 0 0 1px rgba(122,244,255,.35); }

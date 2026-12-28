@@ -32,7 +32,7 @@
 // @description:ar     وقت التصوير | تنزيل البانوراما | السجل | نسخ بيانات وصفية | استيراد MMA
 // @description:pt-BR  Hora exata | Baixar panoramas | Histórico | Copiar metadados | Importar MMA
 // @namespace    https://greasyfork.org/users/1179204
-// @version      3.0.5
+// @version      3.0.5.1
 // @author       KaKa
 // @license      MIT
 // @include      *://maps.google.com/*
@@ -490,10 +490,13 @@ function placePanelAboveCoverageBar(panel) {
 
 const HISTORY_STORE_KEY = 'SVT_HISTORY';
 const SNAIL_STORE_KEY = 'SVT_SNAIL';
+const HISTORY_META_BATCH = 100;
 
 let historyState = null;
 let historySaveTimer = 0;
 let historyLastPano = '';
+let historyMetaPrefetch = null;
+const historyMetaCache = new Map();
 
 function historyLimits() {
     const max = Number(CONFIG && CONFIG.HISTORY_MAX);
@@ -504,57 +507,27 @@ function historyLimits() {
     };
 }
 
-function internHistoryText(table, value) {
-    const text = String(value || '').trim();
-    if (!text) return 0;
-    const found = table.indexOf(text);
-    if (found >= 0) return found + 1;
-    table.push(text);
-    return table.length;
-}
-
-function historyText(table, index) {
-    return index > 0 ? (table[index - 1] || '') : '';
-}
-
-function unpackHistoryRow(row, table) {
+function unpackHistoryRow(row) {
     if (!Array.isArray(row) || !row[0]) return null;
+    if (row.length <= 3) {
+        return {
+            id: String(row[0]),
+            seenAt: (row[1] || 0) * 1000,
+            bookAt: (row[2] || 0) * 1000,
+        };
+    }
     return {
         id: String(row[0]),
-        lat: (row[1] || 0) / 1e6,
-        lng: (row[2] || 0) / 1e6,
-        heading: (row[3] || 0) / 100,
-        pitch: (row[4] || 0) / 100,
-        zoom: (row[5] || 0) / 100,
-        region: historyText(table, row[6] || 0),
-        locality: historyText(table, row[7] || 0),
         seenAt: (row[8] || 0) * 1000,
         bookAt: (row[9] || 0) * 1000,
-        w: row[10] || 0,
-        h: row[11] || 0,
-        type: row[12] || 2,
-        year: row[13] || 0,
-        month: row[14] || 0,
     };
 }
 
-function packHistoryRow(rec, table) {
+function packHistoryRow(rec) {
     return [
         rec.id,
-        Math.round((rec.lat || 0) * 1e6),
-        Math.round((rec.lng || 0) * 1e6),
-        Math.round((rec.heading || 0) * 100),
-        Math.round((rec.pitch || 0) * 100),
-        Math.round((rec.zoom || 0) * 100),
-        internHistoryText(table, rec.region),
-        internHistoryText(table, rec.locality),
         rec.seenAt ? Math.round(rec.seenAt / 1000) : 0,
         rec.bookAt ? Math.round(rec.bookAt / 1000) : 0,
-        rec.w || 0,
-        rec.h || 0,
-        rec.type || 2,
-        rec.year || 0,
-        rec.month || 0,
     ];
 }
 
@@ -562,13 +535,9 @@ function emptyHistoryState() {
     return { byId: new Map(), seen: [], books: [] };
 }
 
-function historyCoordPart(n) {
-    const scaled = Math.round(Number(n) * 1e6);
-    return Number.isFinite(scaled) ? String(Math.trunc(scaled / 10)) : '0';
-}
-
-function historyCoordKey(lat, lng) {
-    return historyCoordPart(lat) + ',' + historyCoordPart(lng);
+function historyPanoFrontend(id) {
+    const text = String(id || '');
+    return text.startsWith('CAoS') || text.length > 30 ? 10 : 2;
 }
 
 function historyPov(rec) {
@@ -595,58 +564,92 @@ function uniqueHistoryIds(ids, state, stamp) {
     return next;
 }
 
-function findHistoryByCoord(state, lat, lng, exceptId) {
-    const key = historyCoordKey(lat, lng);
-    for (const rec of state.byId.values()) {
-        if (exceptId && rec.id === exceptId) continue;
-        if (historyCoordKey(rec.lat, rec.lng) === key) return rec;
-    }
-    return null;
+function slimHistoryMeta(meta, type) {
+    if (!meta || !meta.panoId) return null;
+    return {
+        id: String(meta.panoId),
+        lat: Number(meta.lat) || 0,
+        lng: Number(meta.lng) || 0,
+        heading: Number(meta.originHeading) || 0,
+        pitch: 0,
+        zoom: 0,
+        region: meta.region || '',
+        locality: meta.locality || '',
+        w: meta.worldsize ? meta.worldsize[1] : 0,
+        h: meta.worldsize ? meta.worldsize[0] : 0,
+        type: type || 2,
+        year: meta.year || 0,
+        month: meta.month || 0,
+    };
 }
 
-function mergeHistoryRecords(keep, drop) {
-    keep.seenAt = Math.max(keep.seenAt || 0, drop.seenAt || 0);
-    keep.bookAt = Math.max(keep.bookAt || 0, drop.bookAt || 0);
-    if ((drop.seenAt || 0) >= (keep.seenAt || 0)) {
-        keep.heading = drop.heading;
-        keep.pitch = drop.pitch;
-        keep.zoom = drop.zoom;
-        keep.lat = drop.lat;
-        keep.lng = drop.lng;
-        keep.region = drop.region || keep.region;
-        keep.locality = drop.locality || keep.locality;
+function rememberHistoryMeta(id, meta) {
+    const key = String(id || (meta && (meta.id || meta.panoId)) || '');
+    if (!key || !meta) return null;
+    const slim = meta.panoId || meta.lat != null ? slimHistoryMeta({
+        panoId: key,
+        lat: meta.lat,
+        lng: meta.lng,
+        originHeading: meta.originHeading != null ? meta.originHeading : meta.heading,
+        region: meta.region,
+        locality: meta.locality,
+        worldsize: meta.worldsize || (meta.h || meta.w ? [meta.h, meta.w] : null),
+        year: meta.year,
+        month: meta.month,
+    }, meta.type) : null;
+    if (!slim) return null;
+    historyMetaCache.set(key, slim);
+    return slim;
+}
+
+function rememberHistoryMetaEntry(entry) {
+    if (!entry || typeof parseMeta !== 'function') return null;
+    try {
+        const parsed = parseMeta([null, [entry]]);
+        const slim = slimHistoryMeta(parsed, entry?.[1]?.[0]);
+        if (slim) historyMetaCache.set(slim.id, slim);
+        return slim;
+    } catch (e) {
+        return null;
     }
-    return keep;
+}
+
+function hydrateHistoryRecord(rec) {
+    if (!rec) return null;
+    const meta = historyMetaCache.get(rec.id) || {};
+    return {
+        id: rec.id,
+        seenAt: rec.seenAt || 0,
+        bookAt: rec.bookAt || 0,
+        lat: meta.lat || 0,
+        lng: meta.lng || 0,
+        heading: meta.heading || 0,
+        pitch: meta.pitch || 0,
+        zoom: meta.zoom || 0,
+        region: meta.region || '',
+        locality: meta.locality || '',
+        w: meta.w || 0,
+        h: meta.h || 0,
+        type: meta.type || 2,
+        year: meta.year || 0,
+        month: meta.month || 0,
+    };
 }
 
 function dedupeHistoryState(state) {
-    const kept = [];
+    const kept = new Map();
     for (const rec of [...state.byId.values()].sort((a, b) => (b.seenAt || 0) - (a.seenAt || 0))) {
-        const twin = kept.find((item) => item.id === rec.id || historyCoordKey(item.lat, item.lng) === historyCoordKey(rec.lat, rec.lng));
+        const twin = kept.get(rec.id);
         if (!twin) {
-            kept.push(rec);
+            kept.set(rec.id, rec);
             continue;
         }
-        mergeHistoryRecords(twin, rec);
-        state.byId.delete(rec.id);
-        state.seen = state.seen.filter((id) => id !== rec.id);
-        state.books = state.books.filter((id) => id !== rec.id);
-        if (twin.seenAt && !state.seen.includes(twin.id)) state.seen.push(twin.id);
-        if (twin.bookAt && !state.books.includes(twin.id)) state.books.push(twin.id);
+        twin.seenAt = Math.max(twin.seenAt || 0, rec.seenAt || 0);
+        twin.bookAt = Math.max(twin.bookAt || 0, rec.bookAt || 0);
     }
+    state.byId = kept;
     state.seen = uniqueHistoryIds(state.seen, state, 'seenAt');
     state.books = uniqueHistoryIds(state.books, state, 'bookAt');
-}
-
-function ensureHistoryDeduped() {
-    const state = historyState || loadHistoryState();
-    const before = state.byId.size + ':' + state.seen.join(',') + ':' + state.books.join(',');
-    dedupeHistoryState(state);
-    state.seen.sort((a, b) => (state.byId.get(b).seenAt || 0) - (state.byId.get(a).seenAt || 0));
-    state.books.sort((a, b) => (state.byId.get(b).bookAt || 0) - (state.byId.get(a).bookAt || 0));
-    const after = state.byId.size + ':' + state.seen.join(',') + ':' + state.books.join(',');
-    if (after !== before) persistHistoryState();
-    return state;
 }
 
 function loadHistoryState() {
@@ -658,17 +661,16 @@ function loadHistoryState() {
     } catch (e) {
         raw = {};
     }
-    const table = Array.isArray(raw.a) ? raw.a : [];
     const rows = Array.isArray(raw.r) ? raw.r : [];
+    let migrated = raw.v !== 2;
     for (const row of rows) {
-        const rec = unpackHistoryRow(row, table);
+        const rec = unpackHistoryRow(row);
         if (!rec) continue;
+        if (Array.isArray(row) && row.length > 3) migrated = true;
         const prev = historyState.byId.get(rec.id);
         if (prev) {
-            const newer = (rec.seenAt || 0) >= (prev.seenAt || 0) ? rec : prev;
-            newer.seenAt = Math.max(prev.seenAt || 0, rec.seenAt || 0);
-            newer.bookAt = Math.max(prev.bookAt || 0, rec.bookAt || 0);
-            historyState.byId.set(rec.id, newer);
+            prev.seenAt = Math.max(prev.seenAt || 0, rec.seenAt || 0);
+            prev.bookAt = Math.max(prev.bookAt || 0, rec.bookAt || 0);
             continue;
         }
         historyState.byId.set(rec.id, rec);
@@ -682,17 +684,16 @@ function loadHistoryState() {
     historyState.seen.sort((a, b) => (historyState.byId.get(b).seenAt || 0) - (historyState.byId.get(a).seenAt || 0));
     historyState.books.sort((a, b) => (historyState.byId.get(b).bookAt || 0) - (historyState.byId.get(a).bookAt || 0));
     pruneHistoryState();
-    if (historyState.byId.size !== before) persistHistoryState();
+    if (migrated || historyState.byId.size !== before) persistHistoryState();
     return historyState;
 }
 
 function persistHistoryState() {
     const state = historyState || loadHistoryState();
     dedupeHistoryState(state);
-    const table = [];
     const rows = [];
-    for (const rec of state.byId.values()) rows.push(packHistoryRow(rec, table));
-    GM_setValue(HISTORY_STORE_KEY, JSON.stringify({ v: 1, a: table, r: rows }));
+    for (const rec of state.byId.values()) rows.push(packHistoryRow(rec));
+    GM_setValue(HISTORY_STORE_KEY, JSON.stringify({ v: 2, r: rows }));
 }
 
 function scheduleHistorySave(delay) {
@@ -760,65 +761,101 @@ function historyExportItem(rec) {
 }
 
 function listHistory(kind, query) {
-    const state = ensureHistoryDeduped();
-    pruneHistoryState();
+    const state = loadHistoryState();
     const ids = kind === 'bookmark' ? state.books : state.seen;
     const needle = String(query || '').trim().toLowerCase();
     const rows = [];
     const seenIds = new Set();
-    const seenCoords = new Set();
     for (const id of ids) {
         const rec = state.byId.get(id);
         if (!rec || seenIds.has(rec.id)) continue;
-        const coord = historyCoordKey(rec.lat, rec.lng);
-        if (seenCoords.has(coord)) continue;
-        if (needle && !historyAddress(rec).toLowerCase().includes(needle) && !rec.id.toLowerCase().includes(needle)) continue;
+        const hydrated = hydrateHistoryRecord(rec);
+        if (needle && !historyAddress(hydrated).toLowerCase().includes(needle) && !rec.id.toLowerCase().includes(needle)) continue;
         seenIds.add(rec.id);
-        seenCoords.add(coord);
-        rows.push(rec);
+        rows.push(hydrated);
     }
     return rows;
 }
 
 function getHistoryRecord(id) {
-    return loadHistoryState().byId.get(id) || null;
+    return hydrateHistoryRecord(loadHistoryState().byId.get(id) || null);
 }
 
-function recordStreetViewVisit(location, pov) {
+function historyAllIds() {
+    return [...loadHistoryState().byId.keys()];
+}
+
+async function fetchHistoryMetadataBatch(ids, frontend) {
+    if (!ids.length) return [];
+    if (typeof fetchPanoramaMetadataBatch === 'function') {
+        return fetchPanoramaMetadataBatch(ids, frontend);
+    }
+    return [];
+}
+
+async function prefetchHistoryMetadata() {
+    if (historyMetaPrefetch) return historyMetaPrefetch;
+    historyMetaPrefetch = (async () => {
+        if (typeof LOCATION !== 'undefined' && LOCATION && LOCATION.panoId) rememberHistoryMeta(LOCATION.panoId, LOCATION);
+        const pending = historyAllIds().filter((id) => !historyMetaCache.has(id));
+        for (let i = 0; i < pending.length; i += HISTORY_META_BATCH) {
+            const chunk = pending.slice(i, i + HISTORY_META_BATCH);
+            let entries = [];
+            try {
+                entries = await fetchHistoryMetadataBatch(chunk);
+            } catch (e) {
+                entries = [];
+            }
+            const found = new Set();
+            for (const entry of entries) {
+                const slim = rememberHistoryMetaEntry(entry);
+                if (slim) found.add(slim.id);
+            }
+            const missing = chunk.filter((id) => !found.has(id) && !historyMetaCache.has(id));
+            if (missing.length) {
+                const retryFront = historyPanoFrontend(missing[0]) === 10 ? 2 : 10;
+                try {
+                    const retry = await fetchHistoryMetadataBatch(missing, retryFront);
+                    for (const entry of retry) rememberHistoryMetaEntry(entry);
+                } catch (e) {}
+            }
+            if (typeof refreshHistoryMetaUi === 'function') refreshHistoryMetaUi();
+        }
+    })().finally(() => {
+        historyMetaPrefetch = null;
+    });
+    return historyMetaPrefetch;
+}
+
+async function ensureHistoryMeta(ids) {
+    const missing = [...new Set(ids || [])].filter((id) => id && !historyMetaCache.has(id));
+    if (!missing.length) return;
+    for (let i = 0; i < missing.length; i += HISTORY_META_BATCH) {
+        const chunk = missing.slice(i, i + HISTORY_META_BATCH);
+        try {
+            const entries = await fetchHistoryMetadataBatch(chunk);
+            const found = new Set();
+            for (const entry of entries) {
+                const slim = rememberHistoryMetaEntry(entry);
+                if (slim) found.add(slim.id);
+            }
+            const retryIds = chunk.filter((id) => !found.has(id));
+            if (retryIds.length) {
+                const retry = await fetchHistoryMetadataBatch(retryIds, historyPanoFrontend(retryIds[0]) === 10 ? 2 : 10);
+                for (const entry of retry) rememberHistoryMetaEntry(entry);
+            }
+        } catch (e) {}
+    }
+}
+
+function recordStreetViewVisit(location) {
     if (typeof coreServiceOn === 'function' && !coreServiceOn('CORE_AUTO_HISTORY')) return;
     if (!location || !location.panoId) return;
+    rememberHistoryMeta(location.panoId, location);
     const state = loadHistoryState();
     const now = Date.now();
-    let rec = state.byId.get(location.panoId) || null;
-    const twin = findHistoryByCoord(state, location.lat, location.lng, rec && rec.id);
-    if (rec && twin) {
-        mergeHistoryRecords(rec, twin);
-        state.byId.delete(twin.id);
-        state.seen = state.seen.filter((id) => id !== twin.id);
-        state.books = state.books.filter((id) => id !== twin.id);
-        if (rec.bookAt && !state.books.includes(rec.id)) state.books.unshift(rec.id);
-    }
-    if (!rec) rec = twin;
-    if (rec && rec.id !== location.panoId) {
-        const oldId = rec.id;
-        state.byId.delete(oldId);
-        state.seen = state.seen.filter((id) => id !== oldId);
-        state.books = state.books.map((id) => id === oldId ? location.panoId : id);
-        rec.id = location.panoId;
-    }
-    rec = rec || { id: location.panoId, bookAt: 0 };
-    rec.lat = location.lat;
-    rec.lng = location.lng;
-    rec.heading = historyPov({ heading: pov && pov.heading != null ? pov.heading : (location.heading || location.originHeading) }).heading;
-    rec.pitch = historyPov({ pitch: pov && pov.pitch != null ? pov.pitch : location.pitch }).pitch;
-    rec.zoom = historyPov({ zoom: pov && pov.zoom != null ? pov.zoom : location.zoom }).zoom;
-    rec.region = location.region || rec.region || '';
-    rec.locality = location.locality || rec.locality || '';
-    rec.w = location.worldsize ? location.worldsize[1] : rec.w;
-    rec.h = location.worldsize ? location.worldsize[0] : rec.h;
-    rec.type = typeof panoType === 'number' ? panoType : (rec.type || 2);
-    rec.year = location.year || rec.year || 0;
-    rec.month = location.month || rec.month || 0;
+    let rec = state.byId.get(location.panoId);
+    rec = rec || { id: location.panoId, seenAt: 0, bookAt: 0 };
     rec.seenAt = now;
     state.byId.set(rec.id, rec);
     state.seen = [rec.id, ...state.seen.filter((id) => id !== rec.id)];
@@ -827,57 +864,31 @@ function recordStreetViewVisit(location, pov) {
     scheduleHistorySave();
 }
 
-function touchStreetViewVisit(location, pov) {
+function touchStreetViewVisit(location) {
     if (typeof coreServiceOn === 'function' && !coreServiceOn('CORE_AUTO_HISTORY')) return;
     if (!location || !location.panoId) return;
     if (historyLastPano !== location.panoId) {
-        recordStreetViewVisit(location, pov);
+        recordStreetViewVisit(location);
         return;
     }
     const rec = loadHistoryState().byId.get(location.panoId);
     if (!rec) {
-        recordStreetViewVisit(location, pov);
+        recordStreetViewVisit(location);
         return;
     }
-    const heading = historyPov({ heading: pov && pov.heading != null ? pov.heading : rec.heading }).heading;
-    const pitch = historyPov({ pitch: pov && pov.pitch != null ? pov.pitch : rec.pitch }).pitch;
-    const zoom = historyPov({ zoom: pov && pov.zoom != null ? pov.zoom : rec.zoom }).zoom;
     const now = Date.now();
-    const povChanged = rec.heading !== heading || rec.pitch !== pitch || rec.zoom !== zoom;
-    const seenStale = !rec.seenAt || now - rec.seenAt >= 5000;
-    if (!povChanged && !seenStale) return;
-    rec.heading = heading;
-    rec.pitch = pitch;
-    rec.zoom = zoom;
-    if (seenStale) rec.seenAt = now;
+    if (rec.seenAt && now - rec.seenAt < 5000) return;
+    rec.seenAt = now;
     scheduleHistorySave(1500);
 }
 
-function bookmarkCurrentStreetView(location, pov) {
+function bookmarkCurrentStreetView(location) {
     if (!location || !location.panoId) return { ok: false, reason: 'No panorama metadata' };
+    rememberHistoryMeta(location.panoId, location);
     const state = loadHistoryState();
     const now = Date.now();
-    let rec = state.byId.get(location.panoId) || findHistoryByCoord(state, location.lat, location.lng, null);
-    if (rec && rec.id !== location.panoId) {
-        const oldId = rec.id;
-        state.byId.delete(oldId);
-        state.seen = state.seen.filter((id) => id !== oldId);
-        state.books = state.books.map((id) => id === oldId ? location.panoId : id);
-        rec.id = location.panoId;
-    }
-    rec = rec || { id: location.panoId, bookAt: 0 };
-    rec.lat = location.lat;
-    rec.lng = location.lng;
-    rec.heading = historyPov({ heading: pov && pov.heading != null ? pov.heading : (location.heading || location.originHeading) }).heading;
-    rec.pitch = historyPov({ pitch: pov && pov.pitch != null ? pov.pitch : location.pitch }).pitch;
-    rec.zoom = historyPov({ zoom: pov && pov.zoom != null ? pov.zoom : location.zoom }).zoom;
-    rec.region = location.region || rec.region || '';
-    rec.locality = location.locality || rec.locality || '';
-    rec.w = location.worldsize ? location.worldsize[1] : rec.w;
-    rec.h = location.worldsize ? location.worldsize[0] : rec.h;
-    rec.type = typeof panoType === 'number' ? panoType : (rec.type || 2);
-    rec.year = location.year || rec.year || 0;
-    rec.month = location.month || rec.month || 0;
+    let rec = state.byId.get(location.panoId);
+    rec = rec || { id: location.panoId, seenAt: 0, bookAt: 0 };
     rec.seenAt = rec.seenAt || now;
     state.byId.set(rec.id, rec);
     if (!state.seen.includes(rec.id)) state.seen = [rec.id, ...state.seen];
@@ -1100,6 +1111,7 @@ function closeSettingsPanel() {
     const finish = () => {
         if (!root.isConnected) return;
         persistHistoryState();
+        if (typeof teardownHistoryPane === 'function') teardownHistoryPane(root);
         stopSettingsPegman(root);
         root.__svtSnailCleanup?.();
         if (typeof root.__svtDragCleanup === 'function') root.__svtDragCleanup();
@@ -1522,7 +1534,7 @@ function showSettingsPopup() {
                         <label class="svt-set-row">Points of interest<span class="svt-set-switch"><input id="svt-set-poi" type="checkbox"><i></i></span></label>
                         <label class="svt-set-row">Ground arrow<span class="svt-set-switch"><input id="svt-set-ground-arrow" type="checkbox"><i></i></span></label>
                         <label class="svt-set-row">Ground cross<span class="svt-set-switch"><input id="svt-set-ground-cross" type="checkbox"><i></i></span></label>
-                        <label class="svt-set-row">Pointer box<span class="svt-set-switch"><input id="svt-set-pointer-box" type="checkbox"><i></i></span></label>
+                        <label class="svt-set-row">Geometry cursor<span class="svt-set-switch"><input id="svt-set-pointer-box" type="checkbox"><i></i></span></label>
                         <label class="svt-set-row">Navigation panel<span class="svt-set-switch"><input id="svt-set-titlecard" type="checkbox"><i></i></span></label>
                         <label class="svt-set-row">Compass<span class="svt-set-switch"><input id="svt-set-compass" type="checkbox"><i></i></span></label>
                         <label class="svt-set-row">Minimap<span class="svt-set-switch"><input id="svt-set-minimap" type="checkbox"><i></i></span></label>
@@ -1679,6 +1691,7 @@ function showSettingsPopup() {
     startSettingsSnail(root);
     enableSettingsDrag(root);
     bindHistoryPane(root);
+    if (typeof prefetchHistoryMetadata === 'function') prefetchHistoryMetadata();
     document.addEventListener('keydown', onSettingsPanelKey, true);
     requestAnimationFrame(() => root.classList.add('is-open'));
     root.querySelector('.svt-set-shell').focus();
@@ -2468,6 +2481,10 @@ const historyDownloadJob = {
     cancel: false,
 };
 
+const HISTORY_SEARCH_PAGE = 10;
+const HISTORY_SEARCH_DEBOUNCE = 280;
+const HISTORY_SEARCH_THROTTLE = 600;
+
 function historyPaneHtml() {
     return `
         <section class="svt-set-pane" data-pane="history">
@@ -2498,12 +2515,33 @@ function historyPaneHtml() {
         </section>`;
 }
 
-function historySelectedIds(root) {
-    return Array.from(root.querySelectorAll('.svt-hist-row.is-selected')).map((row) => row.dataset.id);
+function historyUi(root) {
+    if (!root.__svtHist) {
+        root.__svtHist = {
+            selected: new Set(),
+            rows: [],
+            rendered: 0,
+            query: '',
+            filling: false,
+            fillViewport: false,
+            searchArmed: false,
+            searchTimer: 0,
+            searchLast: 0,
+            observer: null,
+            thumbObserver: null,
+        };
+    }
+    return root.__svtHist;
 }
 
-function historyVisibleRows(root) {
-    return Array.from(root.querySelectorAll('.svt-hist-row'));
+function historySelectedIds(root) {
+    return Array.from(historyUi(root).selected);
+}
+
+function historyFilteredRows(root) {
+    const kind = root.dataset.histView || 'seen';
+    const query = historyUi(root).query;
+    return listHistory(kind, query);
 }
 
 function setHistoryStatus(text) {
@@ -2550,60 +2588,190 @@ function finishHistoryProgress(text) {
     }
 }
 
+function historyPageSize(root) {
+    const ui = historyUi(root);
+    if (ui.query) return HISTORY_SEARCH_PAGE;
+    const scroller = root.querySelector('.svt-set-main');
+    const height = scroller?.clientHeight || 480;
+    return Math.max(4, Math.ceil(height / 76) + 2);
+}
+
+function historyScroller(root) {
+    return root.querySelector('.svt-set-main');
+}
+
+function bindHistoryThumb(img) {
+    if (!img || img.dataset.bound) return;
+    img.dataset.bound = '1';
+    img.addEventListener('error', () => {
+        const fallback = img.dataset.fallback;
+        if (fallback && img.src !== fallback) img.src = fallback;
+        else img.remove();
+    });
+}
+
+function observeHistoryThumb(root, img) {
+    const ui = historyUi(root);
+    if (!ui.thumbObserver) {
+        bindHistoryThumb(img);
+        if (img.dataset.src) img.src = img.dataset.src;
+        return;
+    }
+    ui.thumbObserver.observe(img);
+}
+
+function ensureHistoryObservers(root) {
+    const ui = historyUi(root);
+    const scroller = historyScroller(root);
+    if (!ui.observer) {
+        ui.observer = new IntersectionObserver((entries) => {
+            if (!entries.some((entry) => entry.isIntersecting)) return;
+            if (ui.query && !ui.searchArmed) return;
+            ui.fillViewport = false;
+            appendHistoryRows(root);
+        }, { root: scroller, rootMargin: '160px 0px' });
+    }
+    if (!ui.thumbObserver) {
+        ui.thumbObserver = new IntersectionObserver((entries) => {
+            for (const entry of entries) {
+                const img = entry.target;
+                if (entry.isIntersecting) {
+                    bindHistoryThumb(img);
+                    if (img.dataset.src && img.getAttribute('src') !== img.dataset.src) img.src = img.dataset.src;
+                } else if (img.getAttribute('src')) {
+                    img.removeAttribute('src');
+                }
+            }
+        }, { root: scroller, rootMargin: '240px 0px' });
+    }
+}
+
+function historySentinel(list) {
+    let sentinel = list.querySelector('.svt-hist-sentinel');
+    if (!sentinel) {
+        sentinel = document.createElement('div');
+        sentinel.className = 'svt-hist-sentinel';
+        sentinel.setAttribute('aria-hidden', 'true');
+    }
+    list.appendChild(sentinel);
+    return sentinel;
+}
+
 function renderHistoryList(root) {
     const list = root.querySelector('#svt-hist-list');
     if (!list) return;
-    const kind = root.dataset.histView || 'seen';
-    const query = root.querySelector('#svt-hist-query')?.value || '';
-    const rows = listHistory(kind, query);
-    if (!rows.length) {
+    const ui = historyUi(root);
+    ui.query = String(root.querySelector('#svt-hist-query')?.value || '').trim();
+    ui.rows = historyFilteredRows(root);
+    ui.rendered = 0;
+    ui.filling = false;
+    ui.fillViewport = true;
+    ui.searchArmed = false;
+    const scroller = historyScroller(root);
+    if (scroller) scroller.scrollTop = 0;
+    list.innerHTML = '';
+    if (!ui.rows.length) {
         list.innerHTML = '<p class="svt-hist-empty">No locations yet.</p>';
         syncHistorySelection(root);
         return;
     }
-    const groups = [];
-    let current = null;
-    for (const rec of rows) {
+    ensureHistoryObservers(root);
+    appendHistoryRows(root, true);
+}
+
+function appendHistoryRows(root, reset) {
+    const list = root.querySelector('#svt-hist-list');
+    const ui = historyUi(root);
+    if (!list || ui.filling) return;
+    if (!reset && ui.rendered >= ui.rows.length) return;
+    ui.filling = true;
+    const page = historyPageSize(root);
+    const next = Math.min(ui.rows.length, ui.rendered + page);
+    const slice = ui.rows.slice(ui.rendered, next);
+    const kind = root.dataset.histView || 'seen';
+    const frag = document.createDocumentFragment();
+    let group = list.querySelector('.svt-hist-group:last-of-type');
+    for (const rec of slice) {
         const stamp = kind === 'bookmark' ? rec.bookAt : rec.seenAt;
         const label = historyGroupLabel(stamp);
-        if (!current || current.label !== label) {
-            current = { label, rows: [] };
-            groups.push(current);
+        if (!group || group.dataset.label !== label) {
+            group = document.createElement('section');
+            group.className = 'svt-hist-group';
+            group.dataset.label = label;
+            const total = ui.rows.filter((item) => historyGroupLabel(kind === 'bookmark' ? item.bookAt : item.seenAt) === label).length;
+            group.innerHTML = `<header><button type="button" data-hist-group="${label}">${label}</button><span>${total}</span></header>`;
+            frag.appendChild(group);
         }
-        current.rows.push(rec);
+        group.insertAdjacentHTML('beforeend', historyRowHtml(rec, kind, ui.selected.has(rec.id)));
     }
-    list.innerHTML = groups.map((group) => `
-        <section class="svt-hist-group">
-            <header>
-                <button type="button" data-hist-group="${group.label}">${group.label}</button>
-                <span>${group.rows.length}</span>
-            </header>
-            ${group.rows.map((rec) => historyRowHtml(rec, kind)).join('')}
-        </section>`).join('');
-    list.querySelectorAll('.svt-hist-thumb').forEach((img) => {
-        img.addEventListener('error', () => {
-            const fallback = img.dataset.fallback;
-            if (fallback && img.src !== fallback) img.src = fallback;
-            else img.remove();
-        });
-    });
+    list.appendChild(frag);
+    ui.rendered = next;
+    list.querySelectorAll('.svt-hist-thumb').forEach((img) => observeHistoryThumb(root, img));
+    const sentinel = historySentinel(list);
+    if (ui.observer) {
+        ui.observer.disconnect();
+        if (ui.rendered < ui.rows.length) ui.observer.observe(sentinel);
+        else sentinel.remove();
+    }
+    ui.filling = false;
     syncHistorySelection(root);
+    const scroller = historyScroller(root);
+    const sentinelVisible = scroller && sentinel.isConnected
+        && sentinel.getBoundingClientRect().top < scroller.getBoundingClientRect().bottom + 160;
+    const searchNeedsScroll = ui.query && scroller && scroller.scrollHeight <= scroller.clientHeight + 8;
+    if (ui.rendered < ui.rows.length && ((ui.fillViewport && sentinelVisible) || searchNeedsScroll)) {
+        appendHistoryRows(root);
+        return;
+    }
+    ui.fillViewport = false;
+}
+
+function refreshHistoryMetaUi() {
+    const root = document.getElementById('svt-settings');
+    if (!root || !root.querySelector('[data-pane="history"]')?.classList.contains('is-active')) return;
+    const ui = historyUi(root);
+    if (ui.query) {
+        renderHistoryList(root);
+        return;
+    }
+    ui.rows = historyFilteredRows(root);
+    root.querySelectorAll('.svt-hist-row').forEach((row) => {
+        const rec = getHistoryRecord(row.dataset.id);
+        if (!rec) return;
+        const address = historyAddress(rec);
+        const strong = row.querySelector('.svt-hist-meta strong');
+        if (strong) {
+            strong.textContent = address;
+            strong.title = address;
+        }
+        const img = row.querySelector('.svt-hist-thumb');
+        if (img) {
+            img.dataset.src = historyThumbUrl(rec);
+            img.dataset.fallback = historyThumbUrl(rec, true);
+        }
+    });
 }
 
 function syncHistorySelection(root) {
+    const ui = historyUi(root);
     const count = root.querySelector('#svt-hist-count');
-    if (count) count.textContent = historySelectedIds(root).length + ' selected';
+    if (count) count.textContent = ui.selected.size + ' selected';
+    root.querySelectorAll('.svt-hist-row').forEach((row) => {
+        row.classList.toggle('is-selected', ui.selected.has(row.dataset.id));
+    });
+    const kind = root.dataset.histView || 'seen';
     root.querySelectorAll('.svt-hist-group').forEach((group) => {
-        const rows = Array.from(group.querySelectorAll('.svt-hist-row'));
-        const selected = rows.filter((row) => row.classList.contains('is-selected')).length;
-        const all = rows.length > 0 && selected === rows.length;
+        const label = group.dataset.label;
+        const ids = ui.rows.filter((rec) => historyGroupLabel(kind === 'bookmark' ? rec.bookAt : rec.seenAt) === label).map((rec) => rec.id);
+        const selected = ids.filter((id) => ui.selected.has(id)).length;
+        const all = ids.length > 0 && selected === ids.length;
         const partial = selected > 0 && !all;
         group.classList.toggle('is-selected', all);
         group.classList.toggle('is-partial', partial);
     });
 }
 
-function historyRowHtml(rec, kind) {
+function historyRowHtml(rec, kind, selected) {
     const address = historyAddress(rec);
     const time = formatHistoryTime(kind === 'bookmark' ? rec.bookAt : rec.seenAt);
     const starOn = rec.bookAt ? ' is-on' : '';
@@ -2619,8 +2787,8 @@ function historyRowHtml(rec, kind) {
            <button type="button" data-hist-row="download" title="Download panorama">${svtIcon('download')}</button>
            <button type="button" data-hist-row="bookmark" class="svt-hist-star${starOn}" title="Bookmark">${svtIcon('star')}</button>
            <button type="button" data-hist-row="delete" title="Delete">${svtIcon('trash')}</button>`;
-    return `<article class="svt-hist-row" data-id="${rec.id}">
-        <img class="svt-hist-thumb" alt="" src="${historyThumbUrl(rec)}" data-fallback="${historyThumbUrl(rec, true)}">
+    return `<article class="svt-hist-row${selected ? ' is-selected' : ''}" data-id="${rec.id}">
+        <img class="svt-hist-thumb" alt="" data-src="${historyThumbUrl(rec)}" data-fallback="${historyThumbUrl(rec, true)}" decoding="async">
         <div class="svt-hist-meta">
             <strong title="${address.replace(/"/g, '&quot;')}">${address}</strong>
             <span>${time}</span>
@@ -2630,7 +2798,9 @@ function historyRowHtml(rec, kind) {
 }
 
 async function copyHistoryShortLink(rec) {
-    const link = await getShortUrl(rec);
+    await ensureHistoryMeta([rec.id]);
+    const hydrated = getHistoryRecord(rec.id) || rec;
+    const link = await getShortUrl(hydrated);
     if (!link) return;
     GM_setClipboard(link, 'text');
     showToast('Copy Succeeded ✔️');
@@ -2638,6 +2808,8 @@ async function copyHistoryShortLink(rec) {
 
 async function downloadHistoryRecords(records) {
     if (!records.length) return;
+    await ensureHistoryMeta(records.map((rec) => rec.id));
+    records = records.map((rec) => getHistoryRecord(rec.id) || rec);
     const zoom = await showSvtDownloadPanel();
     if (!zoom) return;
     historyDownloadJob.running = true;
@@ -2671,6 +2843,8 @@ function showHistoryUploadPanel(records) {
             resolve(false);
             return;
         }
+        await ensureHistoryMeta(records.map((rec) => rec.id));
+        records = records.map((rec) => getHistoryRecord(rec.id) || rec);
         if (!MAP_LIST) {
             try { MAP_LIST = await getMaps(); } catch (e) { MAP_LIST = null; }
         }
@@ -2729,19 +2903,46 @@ function showHistoryUploadPanel(records) {
     });
 }
 
+function scheduleHistorySearch(root) {
+    const ui = historyUi(root);
+    const now = Date.now();
+    const run = () => {
+        ui.searchTimer = 0;
+        ui.searchLast = Date.now();
+        renderHistoryList(root);
+    };
+    if (ui.searchTimer) clearTimeout(ui.searchTimer);
+    if (now - ui.searchLast >= HISTORY_SEARCH_THROTTLE) {
+        run();
+        return;
+    }
+    ui.searchTimer = setTimeout(run, HISTORY_SEARCH_DEBOUNCE);
+}
+
 function bindHistoryPane(root) {
     root.dataset.histView = 'seen';
-    renderHistoryList(root);
-    root.querySelector('#svt-hist-query')?.addEventListener('input', () => renderHistoryList(root));
+    const ui = historyUi(root);
+    ui.selected.clear();
+    root.querySelector('#svt-hist-query')?.addEventListener('input', () => scheduleHistorySearch(root));
+    historyScroller(root)?.addEventListener('scroll', () => {
+        const ui = historyUi(root);
+        if (!ui.query) return;
+        ui.searchArmed = true;
+        const sentinel = root.querySelector('.svt-hist-sentinel');
+        const scroller = historyScroller(root);
+        if (sentinel && scroller && sentinel.getBoundingClientRect().top < scroller.getBoundingClientRect().bottom + 160) {
+            appendHistoryRows(root);
+        }
+    }, { passive: true });
     root.querySelector('#svt-hist-period')?.addEventListener('change', (e) => {
         const period = e.target.value;
         if (!period) return;
         const [from, to] = historyPeriodRange(period);
         const kind = root.dataset.histView || 'seen';
-        historyVisibleRows(root).forEach((row) => {
-            const rec = getHistoryRecord(row.dataset.id);
-            const stamp = kind === 'bookmark' ? rec?.bookAt : rec?.seenAt;
-            row.classList.toggle('is-selected', stamp >= from && stamp < to);
+        ui.selected.clear();
+        historyFilteredRows(root).forEach((rec) => {
+            const stamp = kind === 'bookmark' ? rec.bookAt : rec.seenAt;
+            if (stamp >= from && stamp < to) ui.selected.add(rec.id);
         });
         syncHistorySelection(root);
         e.target.value = '';
@@ -2751,66 +2952,82 @@ function bindHistoryPane(root) {
         if (tab) {
             root.dataset.histView = tab.dataset.histTab;
             root.querySelectorAll('button[data-hist-tab]').forEach((btn) => btn.classList.toggle('is-active', btn === tab));
+            ui.selected.clear();
             renderHistoryList(root);
             return;
         }
         const group = e.target.closest('button[data-hist-group]');
         if (group) {
-            const rows = Array.from(group.closest('.svt-hist-group')?.querySelectorAll('.svt-hist-row') || []);
-            const on = rows.some((row) => !row.classList.contains('is-selected'));
-            rows.forEach((row) => row.classList.toggle('is-selected', on));
+            const kind = root.dataset.histView || 'seen';
+            const label = group.dataset.histGroup;
+            const ids = historyFilteredRows(root)
+                .filter((rec) => historyGroupLabel(kind === 'bookmark' ? rec.bookAt : rec.seenAt) === label)
+                .map((rec) => rec.id);
+            const on = ids.some((id) => !ui.selected.has(id));
+            ids.forEach((id) => {
+                if (on) ui.selected.add(id);
+                else ui.selected.delete(id);
+            });
             syncHistorySelection(root);
             return;
         }
         const rowAct = e.target.closest('[data-hist-row]')?.dataset.histRow;
         const row = e.target.closest('.svt-hist-row');
         if (row && rowAct) {
-            const rec = getHistoryRecord(row.dataset.id);
+            let rec = getHistoryRecord(row.dataset.id);
             if (!rec) return;
-            if (rowAct === 'enter') window.location.href = historyMapsUrl(rec);
-            else if (rowAct === 'copy') copyHistoryShortLink(rec);
+            if (rowAct === 'enter') {
+                await ensureHistoryMeta([rec.id]);
+                rec = getHistoryRecord(rec.id) || rec;
+                window.location.href = historyMapsUrl(rec);
+            } else if (rowAct === 'copy') copyHistoryShortLink(rec);
             else if (rowAct === 'bookmark') {
                 setHistoryBookmark([rec.id], !rec.bookAt);
                 renderHistoryList(root);
             } else if (rowAct === 'delete') {
                 deleteHistoryRecords([rec.id], root.dataset.histView);
+                ui.selected.delete(rec.id);
                 renderHistoryList(root);
             } else if (rowAct === 'download') downloadHistoryRecords([rec]);
             else if (rowAct === 'upload') showHistoryUploadPanel([rec]);
             return;
         }
         if (row) {
-            row.classList.toggle('is-selected');
+            if (ui.selected.has(row.dataset.id)) ui.selected.delete(row.dataset.id);
+            else ui.selected.add(row.dataset.id);
             syncHistorySelection(root);
             return;
         }
         const act = e.target.closest('[data-hist-act]')?.dataset.histAct;
         if (!act) return;
-        const visible = historyVisibleRows(root);
+        const filtered = historyFilteredRows(root);
         if (act === 'all') {
-            visible.forEach((item) => item.classList.add('is-selected'));
+            filtered.forEach((rec) => ui.selected.add(rec.id));
             syncHistorySelection(root);
             return;
         }
         if (act === 'invert') {
-            visible.forEach((item) => {
-                const on = !item.classList.contains('is-selected');
-                item.classList.toggle('is-selected', on);
+            filtered.forEach((rec) => {
+                if (ui.selected.has(rec.id)) ui.selected.delete(rec.id);
+                else ui.selected.add(rec.id);
             });
             syncHistorySelection(root);
             return;
         }
         const ids = historySelectedIds(root);
-        const records = ids.map(getHistoryRecord).filter(Boolean);
+        let records = ids.map(getHistoryRecord).filter(Boolean);
         if (!records.length) {
             showToast('Select locations first');
             return;
         }
         if (act === 'copy') {
+            await ensureHistoryMeta(ids);
+            records = ids.map(getHistoryRecord).filter(Boolean);
             GM_setClipboard(JSON.stringify(records.map(historyExportItem)), 'text');
             showToast('Copy Succeeded ✔️');
         } else if (act === 'delete') {
             deleteHistoryRecords(ids, root.dataset.histView);
+            ids.forEach((id) => ui.selected.delete(id));
             renderHistoryList(root);
         } else if (act === 'bookmark') {
             setHistoryBookmark(ids, true);
@@ -2818,6 +3035,15 @@ function bindHistoryPane(root) {
         } else if (act === 'download') downloadHistoryRecords(records);
         else if (act === 'upload') showHistoryUploadPanel(records);
     });
+}
+
+function teardownHistoryPane(root) {
+    const ui = root && root.__svtHist;
+    if (!ui) return;
+    if (ui.searchTimer) clearTimeout(ui.searchTimer);
+    ui.observer?.disconnect();
+    ui.thumbObserver?.disconnect();
+    root.__svtHist = null;
 }
 
 const STREETVIEW_PAGE_HOST = '.UL7Qtf';
@@ -3431,6 +3657,33 @@ function fetchGooglePanoramaSync(mode, key, range, radius) {
         console.error("Error fetching google panorama:", error);
         return null;
     }
+}
+
+async function fetchPanoramaMetadataBatch(panoIds, frontend) {
+    const ids = (panoIds || []).filter(Boolean);
+    if (!ids.length) return [];
+    const url = 'https://maps.googleapis.com/$rpc/google.internal.maps.mapsjs.v1.MapsJsInternalService/GetMetadata';
+    const payload = JSON.stringify([
+        ['apiv3', null, null, null, 'US', null, null, null, null, null, [[0]]],
+        ['en', 'US'],
+        ids.map((id) => [[frontend || (typeof historyPanoFrontend === 'function' ? historyPanoFrontend(id) : 2), id]]),
+        [[1, 2, 3, 4, 8, 6]],
+    ]);
+    const response = await fetch(url, {
+        method: 'POST',
+        headers: {
+            'accept': 'application/json',
+            'content-type': 'application/json+protobuf',
+            'x-user-agent': 'grpc-web-javascript/0.1',
+            'x-client-data': 'CKmdygEIlKHLAQiFoM0BCOXHlDAYvanKARicwc8B',
+        },
+        body: payload,
+        mode: 'cors',
+        credentials: 'omit',
+    });
+    if (!response.ok) return [];
+    const data = await response.json();
+    return Array.isArray(data?.[1]) ? data[1] : [];
 }
 
 function createPayload(mode,key,range,radius) {
@@ -10118,11 +10371,7 @@ if (!pageLoaded) {
                     await getLOCATION(result);
                     if(LOCATION && LOCATION)updateAltitudeNGeneration();
                     if (LOCATION && coreServiceOn('CORE_REALTIME_EXACT_TIME')) fetchExactCaptureTime();
-                    if (LOCATION) recordStreetViewVisit(LOCATION, {
-                        heading: result.h,
-                        pitch: result.t ? parseInt(result.t, 10) - 90 : 0,
-                        zoom: result.y ? Math.log2(180 / result.y) : 0,
-                    });
+                    if (LOCATION) recordStreetViewVisit(LOCATION);
                     if (compareOn) markTimelinePicks();
                 }
                 else {
@@ -10130,11 +10379,7 @@ if (!pageLoaded) {
                         if(result.h)LOCATION.heading=result.h;
                         if(result.t)LOCATION.pitch=parseInt(result.t)-90;
                         if(result.y)LOCATION.zoom = Math.log2(180 / result.y);
-                        touchStreetViewVisit(LOCATION, {
-                            heading: LOCATION.heading,
-                            pitch: LOCATION.pitch,
-                            zoom: LOCATION.zoom,
-                        });
+                        touchStreetViewVisit(LOCATION);
                     }
                 }
             } else if (!streetViewOpen() && (compareSession || compareOn) && !compareExiting) {
@@ -10247,11 +10492,7 @@ let onKeyDown = async (e) => {
         e.stopImmediatePropagation();
         if (e.repeat) return;
         try {
-            const result = bookmarkCurrentStreetView(LOCATION, {
-                heading: LOCATION && LOCATION.heading,
-                pitch: LOCATION && LOCATION.pitch,
-                zoom: LOCATION && LOCATION.zoom,
-            });
+            const result = bookmarkCurrentStreetView(LOCATION);
             if (!result.ok) showToast('Bookmark Failed ❌');
             else showToast(result.already ? 'Already Bookmarked ✔️' : 'Bookmark Succeeded ✔️');
         } catch (err) {
@@ -11762,6 +12003,7 @@ linear-gradient(90deg, rgba(122, 244, 255, 0.09) 1px, transparent 1px);
   min-height: 0;
   padding: 18px 22px 8px;
   overflow: auto;
+  overflow-anchor: none;
 }
 #svt-settings .svt-set-pane {
   display: none;
@@ -12274,7 +12516,8 @@ transition-duration: 0.01ms !important;
 #svt-settings .svt-hist-row:hover { border-color:rgba(122,244,255,.32); }
 #svt-settings .svt-hist-row:focus-within { outline:1px solid rgba(122,244,255,.4); }
 #svt-settings .svt-hist-toolbar select { width:auto; min-width:132px; height:30px; border:1px solid rgba(122,244,255,.18); border-radius:8px; background:#091923; color:#eafcff; padding:0 8px; }
-#svt-settings .svt-hist-list { display:flex; flex-direction:column; gap:12px; }
+#svt-settings .svt-hist-list { display:flex; flex-direction:column; gap:12px; overflow-anchor:none; }
+#svt-settings .svt-hist-sentinel { height:1px; width:100%; pointer-events:none; }
 #svt-settings .svt-hist-group {
   border:1px solid transparent;
   border-radius:14px;
@@ -12304,7 +12547,7 @@ transition-duration: 0.01ms !important;
 #svt-settings .svt-hist-group.is-selected header,
 #svt-settings .svt-hist-group.is-selected header button { color:var(--svt-cyan); font-weight:600; }
 #svt-settings .svt-hist-group.is-partial header button { color:#c8e8ef; }
-#svt-settings .svt-hist-row { position:relative; display:grid; grid-template-columns:minmax(0,1fr) auto; gap:10px; align-items:center; min-height:64px; padding:10px 12px; overflow:hidden; border:1px solid rgba(122,244,255,.12); border-radius:12px; background-color:#07141c; cursor:pointer; }
+#svt-settings .svt-hist-row { position:relative; display:grid; grid-template-columns:minmax(0,1fr) auto; gap:10px; align-items:center; min-height:64px; padding:10px 12px; overflow:hidden; border:1px solid rgba(122,244,255,.12); border-radius:12px; background-color:#07141c; cursor:pointer; content-visibility:auto; contain-intrinsic-size:auto 64px; }
 #svt-settings .svt-hist-thumb { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; pointer-events:none; }
 #svt-settings .svt-hist-row::after { content:""; position:absolute; inset:0; background:linear-gradient(90deg, rgba(7,20,28,.92) 0%, rgba(7,20,28,.62) 58%, rgba(7,20,28,.28) 100%); pointer-events:none; }
 #svt-settings .svt-hist-row.is-selected { border-color:rgba(122,244,255,.55); box-shadow:inset 0 0 0 1px rgba(122,244,255,.35); }

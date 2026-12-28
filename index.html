@@ -104,18 +104,21 @@
         });
         bootPreview().then(() => {
             const now = Date.now();
-            const seed = (panoId, lat, lng, locality, region, heading, pitch, zoom) => {
+            const seed = (panoId, lat, lng, locality, region, heading) => {
                 recordStreetViewVisit({
-                    panoId, lat, lng, heading, pitch, zoom,
+                    panoId, lat, lng, originHeading: heading || 0,
                     region, locality, worldsize: [8192, 16384], year: 2024, month: 6,
-                }, heading == null ? null : { heading, pitch, zoom });
+                });
             };
-            seed('seHiD8qdBO2dXqs97UYcUQ', 41.0197264, 39.5629211, 'Ortahisar', 'Trabzon', 12, 0, 0);
-            seed('seHiD8qdBO2dXqs97UYcUQ', 41.0197264, 39.5629211, 'Ortahisar', 'Trabzon', 40, -4, 0.2);
-            seed('preview-coord-twin', 44.7712404, 39.8699512, 'Maykop', 'Krasnodar', null, null, null);
-            seed('TO609lT6nXOS2_kppaR5ZQ', 44.7712403, 39.8699511, 'Maykop', 'Krasnodar', 63, 0, 0);
-            seed('kKq0Aa1b2C3d4E5f6G7h8Q', 48.856614, 2.3522219, 'Paris', 'Ile-de-France', 90, 0, 0);
-            const older = getHistoryRecord('kKq0Aa1b2C3d4E5f6G7h8Q');
+            seed('seHiD8qdBO2dXqs97UYcUQ', 41.0197264, 39.5629211, 'Ortahisar', 'Trabzon', 12);
+            seed('seHiD8qdBO2dXqs97UYcUQ', 41.0197264, 39.5629211, 'Ortahisar', 'Trabzon', 40);
+            seed('preview-coord-twin', 44.7712404, 39.8699512, 'Maykop', 'Krasnodar', 0);
+            seed('TO609lT6nXOS2_kppaR5ZQ', 44.7712403, 39.8699511, 'Maykop', 'Krasnodar', 63);
+            seed('kKq0Aa1b2C3d4E5f6G7h8Q', 48.856614, 2.3522219, 'Paris', 'Ile-de-France', 90);
+            for (let i = 0; i < 24; i++) {
+                seed('preview-row-' + String(i).padStart(2, '0') + 'xxxxxxxxxxxx', 35 + i * 0.01, 139 + i * 0.01, 'Preview ' + i, 'Tokyo', 0);
+            }
+            const older = loadHistoryState().byId.get('kKq0Aa1b2C3d4E5f6G7h8Q');
             if (older) older.seenAt = now - 90000000;
             persistHistoryState();
             setHistoryBookmark(['kKq0Aa1b2C3d4E5f6G7h8Q'], true);

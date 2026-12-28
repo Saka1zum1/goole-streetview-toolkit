@@ -74,11 +74,7 @@ if (!pageLoaded) {
                     await getLOCATION(result);
                     if(LOCATION && LOCATION)updateAltitudeNGeneration();
                     if (LOCATION && coreServiceOn('CORE_REALTIME_EXACT_TIME')) fetchExactCaptureTime();
-                    if (LOCATION) recordStreetViewVisit(LOCATION, {
-                        heading: result.h,
-                        pitch: result.t ? parseInt(result.t, 10) - 90 : 0,
-                        zoom: result.y ? Math.log2(180 / result.y) : 0,
-                    });
+                    if (LOCATION) recordStreetViewVisit(LOCATION);
                     if (compareOn) markTimelinePicks();
                 }
                 else {
@@ -86,11 +82,7 @@ if (!pageLoaded) {
                         if(result.h)LOCATION.heading=result.h;
                         if(result.t)LOCATION.pitch=parseInt(result.t)-90;
                         if(result.y)LOCATION.zoom = Math.log2(180 / result.y);
-                        touchStreetViewVisit(LOCATION, {
-                            heading: LOCATION.heading,
-                            pitch: LOCATION.pitch,
-                            zoom: LOCATION.zoom,
-                        });
+                        touchStreetViewVisit(LOCATION);
                     }
                 }
             } else if (!streetViewOpen() && (compareSession || compareOn) && !compareExiting) {
@@ -203,11 +195,7 @@ let onKeyDown = async (e) => {
         e.stopImmediatePropagation();
         if (e.repeat) return;
         try {
-            const result = bookmarkCurrentStreetView(LOCATION, {
-                heading: LOCATION && LOCATION.heading,
-                pitch: LOCATION && LOCATION.pitch,
-                zoom: LOCATION && LOCATION.zoom,
-            });
+            const result = bookmarkCurrentStreetView(LOCATION);
             if (!result.ok) showToast('Bookmark Failed ❌');
             else showToast(result.already ? 'Already Bookmarked ✔️' : 'Bookmark Succeeded ✔️');
         } catch (err) {

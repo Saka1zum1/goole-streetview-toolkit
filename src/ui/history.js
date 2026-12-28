@@ -5,6 +5,10 @@ const historyDownloadJob = {
     cancel: false,
 };
 
+const HISTORY_SEARCH_PAGE = 10;
+const HISTORY_SEARCH_DEBOUNCE = 280;
+const HISTORY_SEARCH_THROTTLE = 600;
+
 function historyPaneHtml() {
     return `
         <section class="svt-set-pane" data-pane="history">
@@ -35,12 +39,33 @@ function historyPaneHtml() {
         </section>`;
 }
 
-function historySelectedIds(root) {
-    return Array.from(root.querySelectorAll('.svt-hist-row.is-selected')).map((row) => row.dataset.id);
+function historyUi(root) {
+    if (!root.__svtHist) {
+        root.__svtHist = {
+            selected: new Set(),
+            rows: [],
+            rendered: 0,
+            query: '',
+            filling: false,
+            fillViewport: false,
+            searchArmed: false,
+            searchTimer: 0,
+            searchLast: 0,
+            observer: null,
+            thumbObserver: null,
+        };
+    }
+    return root.__svtHist;
 }
 
-function historyVisibleRows(root) {
-    return Array.from(root.querySelectorAll('.svt-hist-row'));
+function historySelectedIds(root) {
+    return Array.from(historyUi(root).selected);
+}
+
+function historyFilteredRows(root) {
+    const kind = root.dataset.histView || 'seen';
+    const query = historyUi(root).query;
+    return listHistory(kind, query);
 }
 
 function setHistoryStatus(text) {
@@ -87,60 +112,190 @@ function finishHistoryProgress(text) {
     }
 }
 
+function historyPageSize(root) {
+    const ui = historyUi(root);
+    if (ui.query) return HISTORY_SEARCH_PAGE;
+    const scroller = root.querySelector('.svt-set-main');
+    const height = scroller?.clientHeight || 480;
+    return Math.max(4, Math.ceil(height / 76) + 2);
+}
+
+function historyScroller(root) {
+    return root.querySelector('.svt-set-main');
+}
+
+function bindHistoryThumb(img) {
+    if (!img || img.dataset.bound) return;
+    img.dataset.bound = '1';
+    img.addEventListener('error', () => {
+        const fallback = img.dataset.fallback;
+        if (fallback && img.src !== fallback) img.src = fallback;
+        else img.remove();
+    });
+}
+
+function observeHistoryThumb(root, img) {
+    const ui = historyUi(root);
+    if (!ui.thumbObserver) {
+        bindHistoryThumb(img);
+        if (img.dataset.src) img.src = img.dataset.src;
+        return;
+    }
+    ui.thumbObserver.observe(img);
+}
+
+function ensureHistoryObservers(root) {
+    const ui = historyUi(root);
+    const scroller = historyScroller(root);
+    if (!ui.observer) {
+        ui.observer = new IntersectionObserver((entries) => {
+            if (!entries.some((entry) => entry.isIntersecting)) return;
+            if (ui.query && !ui.searchArmed) return;
+            ui.fillViewport = false;
+            appendHistoryRows(root);
+        }, { root: scroller, rootMargin: '160px 0px' });
+    }
+    if (!ui.thumbObserver) {
+        ui.thumbObserver = new IntersectionObserver((entries) => {
+            for (const entry of entries) {
+                const img = entry.target;
+                if (entry.isIntersecting) {
+                    bindHistoryThumb(img);
+                    if (img.dataset.src && img.getAttribute('src') !== img.dataset.src) img.src = img.dataset.src;
+                } else if (img.getAttribute('src')) {
+                    img.removeAttribute('src');
+                }
+            }
+        }, { root: scroller, rootMargin: '240px 0px' });
+    }
+}
+
+function historySentinel(list) {
+    let sentinel = list.querySelector('.svt-hist-sentinel');
+    if (!sentinel) {
+        sentinel = document.createElement('div');
+        sentinel.className = 'svt-hist-sentinel';
+        sentinel.setAttribute('aria-hidden', 'true');
+    }
+    list.appendChild(sentinel);
+    return sentinel;
+}
+
 function renderHistoryList(root) {
     const list = root.querySelector('#svt-hist-list');
     if (!list) return;
-    const kind = root.dataset.histView || 'seen';
-    const query = root.querySelector('#svt-hist-query')?.value || '';
-    const rows = listHistory(kind, query);
-    if (!rows.length) {
+    const ui = historyUi(root);
+    ui.query = String(root.querySelector('#svt-hist-query')?.value || '').trim();
+    ui.rows = historyFilteredRows(root);
+    ui.rendered = 0;
+    ui.filling = false;
+    ui.fillViewport = true;
+    ui.searchArmed = false;
+    const scroller = historyScroller(root);
+    if (scroller) scroller.scrollTop = 0;
+    list.innerHTML = '';
+    if (!ui.rows.length) {
         list.innerHTML = '<p class="svt-hist-empty">No locations yet.</p>';
         syncHistorySelection(root);
         return;
     }
-    const groups = [];
-    let current = null;
-    for (const rec of rows) {
+    ensureHistoryObservers(root);
+    appendHistoryRows(root, true);
+}
+
+function appendHistoryRows(root, reset) {
+    const list = root.querySelector('#svt-hist-list');
+    const ui = historyUi(root);
+    if (!list || ui.filling) return;
+    if (!reset && ui.rendered >= ui.rows.length) return;
+    ui.filling = true;
+    const page = historyPageSize(root);
+    const next = Math.min(ui.rows.length, ui.rendered + page);
+    const slice = ui.rows.slice(ui.rendered, next);
+    const kind = root.dataset.histView || 'seen';
+    const frag = document.createDocumentFragment();
+    let group = list.querySelector('.svt-hist-group:last-of-type');
+    for (const rec of slice) {
         const stamp = kind === 'bookmark' ? rec.bookAt : rec.seenAt;
         const label = historyGroupLabel(stamp);
-        if (!current || current.label !== label) {
-            current = { label, rows: [] };
-            groups.push(current);
+        if (!group || group.dataset.label !== label) {
+            group = document.createElement('section');
+            group.className = 'svt-hist-group';
+            group.dataset.label = label;
+            const total = ui.rows.filter((item) => historyGroupLabel(kind === 'bookmark' ? item.bookAt : item.seenAt) === label).length;
+            group.innerHTML = `<header><button type="button" data-hist-group="${label}">${label}</button><span>${total}</span></header>`;
+            frag.appendChild(group);
         }
-        current.rows.push(rec);
+        group.insertAdjacentHTML('beforeend', historyRowHtml(rec, kind, ui.selected.has(rec.id)));
     }
-    list.innerHTML = groups.map((group) => `
-        <section class="svt-hist-group">
-            <header>
-                <button type="button" data-hist-group="${group.label}">${group.label}</button>
-                <span>${group.rows.length}</span>
-            </header>
-            ${group.rows.map((rec) => historyRowHtml(rec, kind)).join('')}
-        </section>`).join('');
-    list.querySelectorAll('.svt-hist-thumb').forEach((img) => {
-        img.addEventListener('error', () => {
-            const fallback = img.dataset.fallback;
-            if (fallback && img.src !== fallback) img.src = fallback;
-            else img.remove();
-        });
-    });
+    list.appendChild(frag);
+    ui.rendered = next;
+    list.querySelectorAll('.svt-hist-thumb').forEach((img) => observeHistoryThumb(root, img));
+    const sentinel = historySentinel(list);
+    if (ui.observer) {
+        ui.observer.disconnect();
+        if (ui.rendered < ui.rows.length) ui.observer.observe(sentinel);
+        else sentinel.remove();
+    }
+    ui.filling = false;
     syncHistorySelection(root);
+    const scroller = historyScroller(root);
+    const sentinelVisible = scroller && sentinel.isConnected
+        && sentinel.getBoundingClientRect().top < scroller.getBoundingClientRect().bottom + 160;
+    const searchNeedsScroll = ui.query && scroller && scroller.scrollHeight <= scroller.clientHeight + 8;
+    if (ui.rendered < ui.rows.length && ((ui.fillViewport && sentinelVisible) || searchNeedsScroll)) {
+        appendHistoryRows(root);
+        return;
+    }
+    ui.fillViewport = false;
+}
+
+function refreshHistoryMetaUi() {
+    const root = document.getElementById('svt-settings');
+    if (!root || !root.querySelector('[data-pane="history"]')?.classList.contains('is-active')) return;
+    const ui = historyUi(root);
+    if (ui.query) {
+        renderHistoryList(root);
+        return;
+    }
+    ui.rows = historyFilteredRows(root);
+    root.querySelectorAll('.svt-hist-row').forEach((row) => {
+        const rec = getHistoryRecord(row.dataset.id);
+        if (!rec) return;
+        const address = historyAddress(rec);
+        const strong = row.querySelector('.svt-hist-meta strong');
+        if (strong) {
+            strong.textContent = address;
+            strong.title = address;
+        }
+        const img = row.querySelector('.svt-hist-thumb');
+        if (img) {
+            img.dataset.src = historyThumbUrl(rec);
+            img.dataset.fallback = historyThumbUrl(rec, true);
+        }
+    });
 }
 
 function syncHistorySelection(root) {
+    const ui = historyUi(root);
     const count = root.querySelector('#svt-hist-count');
-    if (count) count.textContent = historySelectedIds(root).length + ' selected';
+    if (count) count.textContent = ui.selected.size + ' selected';
+    root.querySelectorAll('.svt-hist-row').forEach((row) => {
+        row.classList.toggle('is-selected', ui.selected.has(row.dataset.id));
+    });
+    const kind = root.dataset.histView || 'seen';
     root.querySelectorAll('.svt-hist-group').forEach((group) => {
-        const rows = Array.from(group.querySelectorAll('.svt-hist-row'));
-        const selected = rows.filter((row) => row.classList.contains('is-selected')).length;
-        const all = rows.length > 0 && selected === rows.length;
+        const label = group.dataset.label;
+        const ids = ui.rows.filter((rec) => historyGroupLabel(kind === 'bookmark' ? rec.bookAt : rec.seenAt) === label).map((rec) => rec.id);
+        const selected = ids.filter((id) => ui.selected.has(id)).length;
+        const all = ids.length > 0 && selected === ids.length;
         const partial = selected > 0 && !all;
         group.classList.toggle('is-selected', all);
         group.classList.toggle('is-partial', partial);
     });
 }
 
-function historyRowHtml(rec, kind) {
+function historyRowHtml(rec, kind, selected) {
     const address = historyAddress(rec);
     const time = formatHistoryTime(kind === 'bookmark' ? rec.bookAt : rec.seenAt);
     const starOn = rec.bookAt ? ' is-on' : '';
@@ -156,8 +311,8 @@ function historyRowHtml(rec, kind) {
            <button type="button" data-hist-row="download" title="Download panorama">${svtIcon('download')}</button>
            <button type="button" data-hist-row="bookmark" class="svt-hist-star${starOn}" title="Bookmark">${svtIcon('star')}</button>
            <button type="button" data-hist-row="delete" title="Delete">${svtIcon('trash')}</button>`;
-    return `<article class="svt-hist-row" data-id="${rec.id}">
-        <img class="svt-hist-thumb" alt="" src="${historyThumbUrl(rec)}" data-fallback="${historyThumbUrl(rec, true)}">
+    return `<article class="svt-hist-row${selected ? ' is-selected' : ''}" data-id="${rec.id}">
+        <img class="svt-hist-thumb" alt="" data-src="${historyThumbUrl(rec)}" data-fallback="${historyThumbUrl(rec, true)}" decoding="async">
         <div class="svt-hist-meta">
             <strong title="${address.replace(/"/g, '&quot;')}">${address}</strong>
             <span>${time}</span>
@@ -167,7 +322,9 @@ function historyRowHtml(rec, kind) {
 }
 
 async function copyHistoryShortLink(rec) {
-    const link = await getShortUrl(rec);
+    await ensureHistoryMeta([rec.id]);
+    const hydrated = getHistoryRecord(rec.id) || rec;
+    const link = await getShortUrl(hydrated);
     if (!link) return;
     GM_setClipboard(link, 'text');
     showToast('Copy Succeeded ✔️');
@@ -175,6 +332,8 @@ async function copyHistoryShortLink(rec) {
 
 async function downloadHistoryRecords(records) {
     if (!records.length) return;
+    await ensureHistoryMeta(records.map((rec) => rec.id));
+    records = records.map((rec) => getHistoryRecord(rec.id) || rec);
     const zoom = await showSvtDownloadPanel();
     if (!zoom) return;
     historyDownloadJob.running = true;
@@ -208,6 +367,8 @@ function showHistoryUploadPanel(records) {
             resolve(false);
             return;
         }
+        await ensureHistoryMeta(records.map((rec) => rec.id));
+        records = records.map((rec) => getHistoryRecord(rec.id) || rec);
         if (!MAP_LIST) {
             try { MAP_LIST = await getMaps(); } catch (e) { MAP_LIST = null; }
         }
@@ -266,19 +427,46 @@ function showHistoryUploadPanel(records) {
     });
 }
 
+function scheduleHistorySearch(root) {
+    const ui = historyUi(root);
+    const now = Date.now();
+    const run = () => {
+        ui.searchTimer = 0;
+        ui.searchLast = Date.now();
+        renderHistoryList(root);
+    };
+    if (ui.searchTimer) clearTimeout(ui.searchTimer);
+    if (now - ui.searchLast >= HISTORY_SEARCH_THROTTLE) {
+        run();
+        return;
+    }
+    ui.searchTimer = setTimeout(run, HISTORY_SEARCH_DEBOUNCE);
+}
+
 function bindHistoryPane(root) {
     root.dataset.histView = 'seen';
-    renderHistoryList(root);
-    root.querySelector('#svt-hist-query')?.addEventListener('input', () => renderHistoryList(root));
+    const ui = historyUi(root);
+    ui.selected.clear();
+    root.querySelector('#svt-hist-query')?.addEventListener('input', () => scheduleHistorySearch(root));
+    historyScroller(root)?.addEventListener('scroll', () => {
+        const ui = historyUi(root);
+        if (!ui.query) return;
+        ui.searchArmed = true;
+        const sentinel = root.querySelector('.svt-hist-sentinel');
+        const scroller = historyScroller(root);
+        if (sentinel && scroller && sentinel.getBoundingClientRect().top < scroller.getBoundingClientRect().bottom + 160) {
+            appendHistoryRows(root);
+        }
+    }, { passive: true });
     root.querySelector('#svt-hist-period')?.addEventListener('change', (e) => {
         const period = e.target.value;
         if (!period) return;
         const [from, to] = historyPeriodRange(period);
         const kind = root.dataset.histView || 'seen';
-        historyVisibleRows(root).forEach((row) => {
-            const rec = getHistoryRecord(row.dataset.id);
-            const stamp = kind === 'bookmark' ? rec?.bookAt : rec?.seenAt;
-            row.classList.toggle('is-selected', stamp >= from && stamp < to);
+        ui.selected.clear();
+        historyFilteredRows(root).forEach((rec) => {
+            const stamp = kind === 'bookmark' ? rec.bookAt : rec.seenAt;
+            if (stamp >= from && stamp < to) ui.selected.add(rec.id);
         });
         syncHistorySelection(root);
         e.target.value = '';
@@ -288,66 +476,82 @@ function bindHistoryPane(root) {
         if (tab) {
             root.dataset.histView = tab.dataset.histTab;
             root.querySelectorAll('button[data-hist-tab]').forEach((btn) => btn.classList.toggle('is-active', btn === tab));
+            ui.selected.clear();
             renderHistoryList(root);
             return;
         }
         const group = e.target.closest('button[data-hist-group]');
         if (group) {
-            const rows = Array.from(group.closest('.svt-hist-group')?.querySelectorAll('.svt-hist-row') || []);
-            const on = rows.some((row) => !row.classList.contains('is-selected'));
-            rows.forEach((row) => row.classList.toggle('is-selected', on));
+            const kind = root.dataset.histView || 'seen';
+            const label = group.dataset.histGroup;
+            const ids = historyFilteredRows(root)
+                .filter((rec) => historyGroupLabel(kind === 'bookmark' ? rec.bookAt : rec.seenAt) === label)
+                .map((rec) => rec.id);
+            const on = ids.some((id) => !ui.selected.has(id));
+            ids.forEach((id) => {
+                if (on) ui.selected.add(id);
+                else ui.selected.delete(id);
+            });
             syncHistorySelection(root);
             return;
         }
         const rowAct = e.target.closest('[data-hist-row]')?.dataset.histRow;
         const row = e.target.closest('.svt-hist-row');
         if (row && rowAct) {
-            const rec = getHistoryRecord(row.dataset.id);
+            let rec = getHistoryRecord(row.dataset.id);
             if (!rec) return;
-            if (rowAct === 'enter') window.location.href = historyMapsUrl(rec);
-            else if (rowAct === 'copy') copyHistoryShortLink(rec);
+            if (rowAct === 'enter') {
+                await ensureHistoryMeta([rec.id]);
+                rec = getHistoryRecord(rec.id) || rec;
+                window.location.href = historyMapsUrl(rec);
+            } else if (rowAct === 'copy') copyHistoryShortLink(rec);
             else if (rowAct === 'bookmark') {
                 setHistoryBookmark([rec.id], !rec.bookAt);
                 renderHistoryList(root);
             } else if (rowAct === 'delete') {
                 deleteHistoryRecords([rec.id], root.dataset.histView);
+                ui.selected.delete(rec.id);
                 renderHistoryList(root);
             } else if (rowAct === 'download') downloadHistoryRecords([rec]);
             else if (rowAct === 'upload') showHistoryUploadPanel([rec]);
             return;
         }
         if (row) {
-            row.classList.toggle('is-selected');
+            if (ui.selected.has(row.dataset.id)) ui.selected.delete(row.dataset.id);
+            else ui.selected.add(row.dataset.id);
             syncHistorySelection(root);
             return;
         }
         const act = e.target.closest('[data-hist-act]')?.dataset.histAct;
         if (!act) return;
-        const visible = historyVisibleRows(root);
+        const filtered = historyFilteredRows(root);
         if (act === 'all') {
-            visible.forEach((item) => item.classList.add('is-selected'));
+            filtered.forEach((rec) => ui.selected.add(rec.id));
             syncHistorySelection(root);
             return;
         }
         if (act === 'invert') {
-            visible.forEach((item) => {
-                const on = !item.classList.contains('is-selected');
-                item.classList.toggle('is-selected', on);
+            filtered.forEach((rec) => {
+                if (ui.selected.has(rec.id)) ui.selected.delete(rec.id);
+                else ui.selected.add(rec.id);
             });
             syncHistorySelection(root);
             return;
         }
         const ids = historySelectedIds(root);
-        const records = ids.map(getHistoryRecord).filter(Boolean);
+        let records = ids.map(getHistoryRecord).filter(Boolean);
         if (!records.length) {
             showToast('Select locations first');
             return;
         }
         if (act === 'copy') {
+            await ensureHistoryMeta(ids);
+            records = ids.map(getHistoryRecord).filter(Boolean);
             GM_setClipboard(JSON.stringify(records.map(historyExportItem)), 'text');
             showToast('Copy Succeeded ✔️');
         } else if (act === 'delete') {
             deleteHistoryRecords(ids, root.dataset.histView);
+            ids.forEach((id) => ui.selected.delete(id));
             renderHistoryList(root);
         } else if (act === 'bookmark') {
             setHistoryBookmark(ids, true);
@@ -355,4 +559,13 @@ function bindHistoryPane(root) {
         } else if (act === 'download') downloadHistoryRecords(records);
         else if (act === 'upload') showHistoryUploadPanel(records);
     });
+}
+
+function teardownHistoryPane(root) {
+    const ui = root && root.__svtHist;
+    if (!ui) return;
+    if (ui.searchTimer) clearTimeout(ui.searchTimer);
+    ui.observer?.disconnect();
+    ui.thumbObserver?.disconnect();
+    root.__svtHist = null;
 }

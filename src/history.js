@@ -1,9 +1,12 @@
 const HISTORY_STORE_KEY = 'SVT_HISTORY';
 const SNAIL_STORE_KEY = 'SVT_SNAIL';
+const HISTORY_META_BATCH = 100;
 
 let historyState = null;
 let historySaveTimer = 0;
 let historyLastPano = '';
+let historyMetaPrefetch = null;
+const historyMetaCache = new Map();
 
 function historyLimits() {
     const max = Number(CONFIG && CONFIG.HISTORY_MAX);
@@ -14,57 +17,27 @@ function historyLimits() {
     };
 }
 
-function internHistoryText(table, value) {
-    const text = String(value || '').trim();
-    if (!text) return 0;
-    const found = table.indexOf(text);
-    if (found >= 0) return found + 1;
-    table.push(text);
-    return table.length;
-}
-
-function historyText(table, index) {
-    return index > 0 ? (table[index - 1] || '') : '';
-}
-
-function unpackHistoryRow(row, table) {
+function unpackHistoryRow(row) {
     if (!Array.isArray(row) || !row[0]) return null;
+    if (row.length <= 3) {
+        return {
+            id: String(row[0]),
+            seenAt: (row[1] || 0) * 1000,
+            bookAt: (row[2] || 0) * 1000,
+        };
+    }
     return {
         id: String(row[0]),
-        lat: (row[1] || 0) / 1e6,
-        lng: (row[2] || 0) / 1e6,
-        heading: (row[3] || 0) / 100,
-        pitch: (row[4] || 0) / 100,
-        zoom: (row[5] || 0) / 100,
-        region: historyText(table, row[6] || 0),
-        locality: historyText(table, row[7] || 0),
         seenAt: (row[8] || 0) * 1000,
         bookAt: (row[9] || 0) * 1000,
-        w: row[10] || 0,
-        h: row[11] || 0,
-        type: row[12] || 2,
-        year: row[13] || 0,
-        month: row[14] || 0,
     };
 }
 
-function packHistoryRow(rec, table) {
+function packHistoryRow(rec) {
     return [
         rec.id,
-        Math.round((rec.lat || 0) * 1e6),
-        Math.round((rec.lng || 0) * 1e6),
-        Math.round((rec.heading || 0) * 100),
-        Math.round((rec.pitch || 0) * 100),
-        Math.round((rec.zoom || 0) * 100),
-        internHistoryText(table, rec.region),
-        internHistoryText(table, rec.locality),
         rec.seenAt ? Math.round(rec.seenAt / 1000) : 0,
         rec.bookAt ? Math.round(rec.bookAt / 1000) : 0,
-        rec.w || 0,
-        rec.h || 0,
-        rec.type || 2,
-        rec.year || 0,
-        rec.month || 0,
     ];
 }
 
@@ -72,13 +45,9 @@ function emptyHistoryState() {
     return { byId: new Map(), seen: [], books: [] };
 }
 
-function historyCoordPart(n) {
-    const scaled = Math.round(Number(n) * 1e6);
-    return Number.isFinite(scaled) ? String(Math.trunc(scaled / 10)) : '0';
-}
-
-function historyCoordKey(lat, lng) {
-    return historyCoordPart(lat) + ',' + historyCoordPart(lng);
+function historyPanoFrontend(id) {
+    const text = String(id || '');
+    return text.startsWith('CAoS') || text.length > 30 ? 10 : 2;
 }
 
 function historyPov(rec) {
@@ -105,58 +74,92 @@ function uniqueHistoryIds(ids, state, stamp) {
     return next;
 }
 
-function findHistoryByCoord(state, lat, lng, exceptId) {
-    const key = historyCoordKey(lat, lng);
-    for (const rec of state.byId.values()) {
-        if (exceptId && rec.id === exceptId) continue;
-        if (historyCoordKey(rec.lat, rec.lng) === key) return rec;
-    }
-    return null;
+function slimHistoryMeta(meta, type) {
+    if (!meta || !meta.panoId) return null;
+    return {
+        id: String(meta.panoId),
+        lat: Number(meta.lat) || 0,
+        lng: Number(meta.lng) || 0,
+        heading: Number(meta.originHeading) || 0,
+        pitch: 0,
+        zoom: 0,
+        region: meta.region || '',
+        locality: meta.locality || '',
+        w: meta.worldsize ? meta.worldsize[1] : 0,
+        h: meta.worldsize ? meta.worldsize[0] : 0,
+        type: type || 2,
+        year: meta.year || 0,
+        month: meta.month || 0,
+    };
 }
 
-function mergeHistoryRecords(keep, drop) {
-    keep.seenAt = Math.max(keep.seenAt || 0, drop.seenAt || 0);
-    keep.bookAt = Math.max(keep.bookAt || 0, drop.bookAt || 0);
-    if ((drop.seenAt || 0) >= (keep.seenAt || 0)) {
-        keep.heading = drop.heading;
-        keep.pitch = drop.pitch;
-        keep.zoom = drop.zoom;
-        keep.lat = drop.lat;
-        keep.lng = drop.lng;
-        keep.region = drop.region || keep.region;
-        keep.locality = drop.locality || keep.locality;
+function rememberHistoryMeta(id, meta) {
+    const key = String(id || (meta && (meta.id || meta.panoId)) || '');
+    if (!key || !meta) return null;
+    const slim = meta.panoId || meta.lat != null ? slimHistoryMeta({
+        panoId: key,
+        lat: meta.lat,
+        lng: meta.lng,
+        originHeading: meta.originHeading != null ? meta.originHeading : meta.heading,
+        region: meta.region,
+        locality: meta.locality,
+        worldsize: meta.worldsize || (meta.h || meta.w ? [meta.h, meta.w] : null),
+        year: meta.year,
+        month: meta.month,
+    }, meta.type) : null;
+    if (!slim) return null;
+    historyMetaCache.set(key, slim);
+    return slim;
+}
+
+function rememberHistoryMetaEntry(entry) {
+    if (!entry || typeof parseMeta !== 'function') return null;
+    try {
+        const parsed = parseMeta([null, [entry]]);
+        const slim = slimHistoryMeta(parsed, entry?.[1]?.[0]);
+        if (slim) historyMetaCache.set(slim.id, slim);
+        return slim;
+    } catch (e) {
+        return null;
     }
-    return keep;
+}
+
+function hydrateHistoryRecord(rec) {
+    if (!rec) return null;
+    const meta = historyMetaCache.get(rec.id) || {};
+    return {
+        id: rec.id,
+        seenAt: rec.seenAt || 0,
+        bookAt: rec.bookAt || 0,
+        lat: meta.lat || 0,
+        lng: meta.lng || 0,
+        heading: meta.heading || 0,
+        pitch: meta.pitch || 0,
+        zoom: meta.zoom || 0,
+        region: meta.region || '',
+        locality: meta.locality || '',
+        w: meta.w || 0,
+        h: meta.h || 0,
+        type: meta.type || 2,
+        year: meta.year || 0,
+        month: meta.month || 0,
+    };
 }
 
 function dedupeHistoryState(state) {
-    const kept = [];
+    const kept = new Map();
     for (const rec of [...state.byId.values()].sort((a, b) => (b.seenAt || 0) - (a.seenAt || 0))) {
-        const twin = kept.find((item) => item.id === rec.id || historyCoordKey(item.lat, item.lng) === historyCoordKey(rec.lat, rec.lng));
+        const twin = kept.get(rec.id);
         if (!twin) {
-            kept.push(rec);
+            kept.set(rec.id, rec);
             continue;
         }
-        mergeHistoryRecords(twin, rec);
-        state.byId.delete(rec.id);
-        state.seen = state.seen.filter((id) => id !== rec.id);
-        state.books = state.books.filter((id) => id !== rec.id);
-        if (twin.seenAt && !state.seen.includes(twin.id)) state.seen.push(twin.id);
-        if (twin.bookAt && !state.books.includes(twin.id)) state.books.push(twin.id);
+        twin.seenAt = Math.max(twin.seenAt || 0, rec.seenAt || 0);
+        twin.bookAt = Math.max(twin.bookAt || 0, rec.bookAt || 0);
     }
+    state.byId = kept;
     state.seen = uniqueHistoryIds(state.seen, state, 'seenAt');
     state.books = uniqueHistoryIds(state.books, state, 'bookAt');
-}
-
-function ensureHistoryDeduped() {
-    const state = historyState || loadHistoryState();
-    const before = state.byId.size + ':' + state.seen.join(',') + ':' + state.books.join(',');
-    dedupeHistoryState(state);
-    state.seen.sort((a, b) => (state.byId.get(b).seenAt || 0) - (state.byId.get(a).seenAt || 0));
-    state.books.sort((a, b) => (state.byId.get(b).bookAt || 0) - (state.byId.get(a).bookAt || 0));
-    const after = state.byId.size + ':' + state.seen.join(',') + ':' + state.books.join(',');
-    if (after !== before) persistHistoryState();
-    return state;
 }
 
 function loadHistoryState() {
@@ -168,17 +171,16 @@ function loadHistoryState() {
     } catch (e) {
         raw = {};
     }
-    const table = Array.isArray(raw.a) ? raw.a : [];
     const rows = Array.isArray(raw.r) ? raw.r : [];
+    let migrated = raw.v !== 2;
     for (const row of rows) {
-        const rec = unpackHistoryRow(row, table);
+        const rec = unpackHistoryRow(row);
         if (!rec) continue;
+        if (Array.isArray(row) && row.length > 3) migrated = true;
         const prev = historyState.byId.get(rec.id);
         if (prev) {
-            const newer = (rec.seenAt || 0) >= (prev.seenAt || 0) ? rec : prev;
-            newer.seenAt = Math.max(prev.seenAt || 0, rec.seenAt || 0);
-            newer.bookAt = Math.max(prev.bookAt || 0, rec.bookAt || 0);
-            historyState.byId.set(rec.id, newer);
+            prev.seenAt = Math.max(prev.seenAt || 0, rec.seenAt || 0);
+            prev.bookAt = Math.max(prev.bookAt || 0, rec.bookAt || 0);
             continue;
         }
         historyState.byId.set(rec.id, rec);
@@ -192,17 +194,16 @@ function loadHistoryState() {
     historyState.seen.sort((a, b) => (historyState.byId.get(b).seenAt || 0) - (historyState.byId.get(a).seenAt || 0));
     historyState.books.sort((a, b) => (historyState.byId.get(b).bookAt || 0) - (historyState.byId.get(a).bookAt || 0));
     pruneHistoryState();
-    if (historyState.byId.size !== before) persistHistoryState();
+    if (migrated || historyState.byId.size !== before) persistHistoryState();
     return historyState;
 }
 
 function persistHistoryState() {
     const state = historyState || loadHistoryState();
     dedupeHistoryState(state);
-    const table = [];
     const rows = [];
-    for (const rec of state.byId.values()) rows.push(packHistoryRow(rec, table));
-    GM_setValue(HISTORY_STORE_KEY, JSON.stringify({ v: 1, a: table, r: rows }));
+    for (const rec of state.byId.values()) rows.push(packHistoryRow(rec));
+    GM_setValue(HISTORY_STORE_KEY, JSON.stringify({ v: 2, r: rows }));
 }
 
 function scheduleHistorySave(delay) {
@@ -270,65 +271,101 @@ function historyExportItem(rec) {
 }
 
 function listHistory(kind, query) {
-    const state = ensureHistoryDeduped();
-    pruneHistoryState();
+    const state = loadHistoryState();
     const ids = kind === 'bookmark' ? state.books : state.seen;
     const needle = String(query || '').trim().toLowerCase();
     const rows = [];
     const seenIds = new Set();
-    const seenCoords = new Set();
     for (const id of ids) {
         const rec = state.byId.get(id);
         if (!rec || seenIds.has(rec.id)) continue;
-        const coord = historyCoordKey(rec.lat, rec.lng);
-        if (seenCoords.has(coord)) continue;
-        if (needle && !historyAddress(rec).toLowerCase().includes(needle) && !rec.id.toLowerCase().includes(needle)) continue;
+        const hydrated = hydrateHistoryRecord(rec);
+        if (needle && !historyAddress(hydrated).toLowerCase().includes(needle) && !rec.id.toLowerCase().includes(needle)) continue;
         seenIds.add(rec.id);
-        seenCoords.add(coord);
-        rows.push(rec);
+        rows.push(hydrated);
     }
     return rows;
 }
 
 function getHistoryRecord(id) {
-    return loadHistoryState().byId.get(id) || null;
+    return hydrateHistoryRecord(loadHistoryState().byId.get(id) || null);
 }
 
-function recordStreetViewVisit(location, pov) {
+function historyAllIds() {
+    return [...loadHistoryState().byId.keys()];
+}
+
+async function fetchHistoryMetadataBatch(ids, frontend) {
+    if (!ids.length) return [];
+    if (typeof fetchPanoramaMetadataBatch === 'function') {
+        return fetchPanoramaMetadataBatch(ids, frontend);
+    }
+    return [];
+}
+
+async function prefetchHistoryMetadata() {
+    if (historyMetaPrefetch) return historyMetaPrefetch;
+    historyMetaPrefetch = (async () => {
+        if (typeof LOCATION !== 'undefined' && LOCATION && LOCATION.panoId) rememberHistoryMeta(LOCATION.panoId, LOCATION);
+        const pending = historyAllIds().filter((id) => !historyMetaCache.has(id));
+        for (let i = 0; i < pending.length; i += HISTORY_META_BATCH) {
+            const chunk = pending.slice(i, i + HISTORY_META_BATCH);
+            let entries = [];
+            try {
+                entries = await fetchHistoryMetadataBatch(chunk);
+            } catch (e) {
+                entries = [];
+            }
+            const found = new Set();
+            for (const entry of entries) {
+                const slim = rememberHistoryMetaEntry(entry);
+                if (slim) found.add(slim.id);
+            }
+            const missing = chunk.filter((id) => !found.has(id) && !historyMetaCache.has(id));
+            if (missing.length) {
+                const retryFront = historyPanoFrontend(missing[0]) === 10 ? 2 : 10;
+                try {
+                    const retry = await fetchHistoryMetadataBatch(missing, retryFront);
+                    for (const entry of retry) rememberHistoryMetaEntry(entry);
+                } catch (e) {}
+            }
+            if (typeof refreshHistoryMetaUi === 'function') refreshHistoryMetaUi();
+        }
+    })().finally(() => {
+        historyMetaPrefetch = null;
+    });
+    return historyMetaPrefetch;
+}
+
+async function ensureHistoryMeta(ids) {
+    const missing = [...new Set(ids || [])].filter((id) => id && !historyMetaCache.has(id));
+    if (!missing.length) return;
+    for (let i = 0; i < missing.length; i += HISTORY_META_BATCH) {
+        const chunk = missing.slice(i, i + HISTORY_META_BATCH);
+        try {
+            const entries = await fetchHistoryMetadataBatch(chunk);
+            const found = new Set();
+            for (const entry of entries) {
+                const slim = rememberHistoryMetaEntry(entry);
+                if (slim) found.add(slim.id);
+            }
+            const retryIds = chunk.filter((id) => !found.has(id));
+            if (retryIds.length) {
+                const retry = await fetchHistoryMetadataBatch(retryIds, historyPanoFrontend(retryIds[0]) === 10 ? 2 : 10);
+                for (const entry of retry) rememberHistoryMetaEntry(entry);
+            }
+        } catch (e) {}
+    }
+}
+
+function recordStreetViewVisit(location) {
     if (typeof coreServiceOn === 'function' && !coreServiceOn('CORE_AUTO_HISTORY')) return;
     if (!location || !location.panoId) return;
+    rememberHistoryMeta(location.panoId, location);
     const state = loadHistoryState();
     const now = Date.now();
-    let rec = state.byId.get(location.panoId) || null;
-    const twin = findHistoryByCoord(state, location.lat, location.lng, rec && rec.id);
-    if (rec && twin) {
-        mergeHistoryRecords(rec, twin);
-        state.byId.delete(twin.id);
-        state.seen = state.seen.filter((id) => id !== twin.id);
-        state.books = state.books.filter((id) => id !== twin.id);
-        if (rec.bookAt && !state.books.includes(rec.id)) state.books.unshift(rec.id);
-    }
-    if (!rec) rec = twin;
-    if (rec && rec.id !== location.panoId) {
-        const oldId = rec.id;
-        state.byId.delete(oldId);
-        state.seen = state.seen.filter((id) => id !== oldId);
-        state.books = state.books.map((id) => id === oldId ? location.panoId : id);
-        rec.id = location.panoId;
-    }
-    rec = rec || { id: location.panoId, bookAt: 0 };
-    rec.lat = location.lat;
-    rec.lng = location.lng;
-    rec.heading = historyPov({ heading: pov && pov.heading != null ? pov.heading : (location.heading || location.originHeading) }).heading;
-    rec.pitch = historyPov({ pitch: pov && pov.pitch != null ? pov.pitch : location.pitch }).pitch;
-    rec.zoom = historyPov({ zoom: pov && pov.zoom != null ? pov.zoom : location.zoom }).zoom;
-    rec.region = location.region || rec.region || '';
-    rec.locality = location.locality || rec.locality || '';
-    rec.w = location.worldsize ? location.worldsize[1] : rec.w;
-    rec.h = location.worldsize ? location.worldsize[0] : rec.h;
-    rec.type = typeof panoType === 'number' ? panoType : (rec.type || 2);
-    rec.year = location.year || rec.year || 0;
-    rec.month = location.month || rec.month || 0;
+    let rec = state.byId.get(location.panoId);
+    rec = rec || { id: location.panoId, seenAt: 0, bookAt: 0 };
     rec.seenAt = now;
     state.byId.set(rec.id, rec);
     state.seen = [rec.id, ...state.seen.filter((id) => id !== rec.id)];
@@ -337,57 +374,31 @@ function recordStreetViewVisit(location, pov) {
     scheduleHistorySave();
 }
 
-function touchStreetViewVisit(location, pov) {
+function touchStreetViewVisit(location) {
     if (typeof coreServiceOn === 'function' && !coreServiceOn('CORE_AUTO_HISTORY')) return;
     if (!location || !location.panoId) return;
     if (historyLastPano !== location.panoId) {
-        recordStreetViewVisit(location, pov);
+        recordStreetViewVisit(location);
         return;
     }
     const rec = loadHistoryState().byId.get(location.panoId);
     if (!rec) {
-        recordStreetViewVisit(location, pov);
+        recordStreetViewVisit(location);
         return;
     }
-    const heading = historyPov({ heading: pov && pov.heading != null ? pov.heading : rec.heading }).heading;
-    const pitch = historyPov({ pitch: pov && pov.pitch != null ? pov.pitch : rec.pitch }).pitch;
-    const zoom = historyPov({ zoom: pov && pov.zoom != null ? pov.zoom : rec.zoom }).zoom;
     const now = Date.now();
-    const povChanged = rec.heading !== heading || rec.pitch !== pitch || rec.zoom !== zoom;
-    const seenStale = !rec.seenAt || now - rec.seenAt >= 5000;
-    if (!povChanged && !seenStale) return;
-    rec.heading = heading;
-    rec.pitch = pitch;
-    rec.zoom = zoom;
-    if (seenStale) rec.seenAt = now;
+    if (rec.seenAt && now - rec.seenAt < 5000) return;
+    rec.seenAt = now;
     scheduleHistorySave(1500);
 }
 
-function bookmarkCurrentStreetView(location, pov) {
+function bookmarkCurrentStreetView(location) {
     if (!location || !location.panoId) return { ok: false, reason: 'No panorama metadata' };
+    rememberHistoryMeta(location.panoId, location);
     const state = loadHistoryState();
     const now = Date.now();
-    let rec = state.byId.get(location.panoId) || findHistoryByCoord(state, location.lat, location.lng, null);
-    if (rec && rec.id !== location.panoId) {
-        const oldId = rec.id;
-        state.byId.delete(oldId);
-        state.seen = state.seen.filter((id) => id !== oldId);
-        state.books = state.books.map((id) => id === oldId ? location.panoId : id);
-        rec.id = location.panoId;
-    }
-    rec = rec || { id: location.panoId, bookAt: 0 };
-    rec.lat = location.lat;
-    rec.lng = location.lng;
-    rec.heading = historyPov({ heading: pov && pov.heading != null ? pov.heading : (location.heading || location.originHeading) }).heading;
-    rec.pitch = historyPov({ pitch: pov && pov.pitch != null ? pov.pitch : location.pitch }).pitch;
-    rec.zoom = historyPov({ zoom: pov && pov.zoom != null ? pov.zoom : location.zoom }).zoom;
-    rec.region = location.region || rec.region || '';
-    rec.locality = location.locality || rec.locality || '';
-    rec.w = location.worldsize ? location.worldsize[1] : rec.w;
-    rec.h = location.worldsize ? location.worldsize[0] : rec.h;
-    rec.type = typeof panoType === 'number' ? panoType : (rec.type || 2);
-    rec.year = location.year || rec.year || 0;
-    rec.month = location.month || rec.month || 0;
+    let rec = state.byId.get(location.panoId);
+    rec = rec || { id: location.panoId, seenAt: 0, bookAt: 0 };
     rec.seenAt = rec.seenAt || now;
     state.byId.set(rec.id, rec);
     if (!state.seen.includes(rec.id)) state.seen = [rec.id, ...state.seen];

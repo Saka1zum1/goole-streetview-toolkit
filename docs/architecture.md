@@ -2,7 +2,7 @@
 
 本文是仓库的开发入口，描述模块结构、运行时、主要 UI 和构建约定。页面内部对象与路径另见 [google-street-view-internals.md](google-street-view-internals.md)，历史对比另见 [kakao-street-view-compare.md](kakao-street-view-compare.md)。
 
-脚本版本以 `src/userscript-header.js` 的 `@version` 为准（当前 `3.0.4.1`）；构建会同步 `package.json`。
+脚本版本以 `src/userscript-header.js` 的 `@version` 为准（当前 `3.0.5.1`）；构建会同步 `package.json`。
 
 ## 1. 项目与交付物
 
@@ -88,7 +88,7 @@ docs/
 | 键 | 用途 |
 |---|---|
 | `PANO_DETECTIVE_CONFIG` | 全部用户配置，包括覆盖、快捷键、Pegman、历史容量与动画速度 |
-| `SVT_HISTORY` | 浏览记录与收藏。地址字符串 intern 到表 `a`，地点存为数组 `r` |
+| `SVT_HISTORY` | 浏览记录与收藏。`v: 2`，每条只存 `[panoId, seenAt, bookAt]`，时间为秒级时间戳 |
 | `SVT_SNAIL` | 开启“保持蜗牛位置”时保存轨道进度与暂停状态 |
 | `SVT_SET_SIZE` | 用户调整后的设置面板宽高 |
 | `mwstmm_state` | MMA 最近地图 |
@@ -160,13 +160,15 @@ Street View overlay 中关闭某项 chrome 显示时，`applyStreetViewChromeVis
 
 ### 6.3 History
 
-`boot.js` 在全景元数据就绪后调用 `recordStreetViewVisit()`；同一 pano 停留期间用 `touchStreetViewVisit()` 更新朝向。朝向未变时最多每 5 秒刷新一次最近浏览时间，写盘合并到 1.5 秒，避免 200 ms 轮询反复序列化整份历史。记录以 panoId 为键，同时用 lat/lng 小数点后前五位判定同一地点。
+`boot.js` 在全景元数据就绪后调用 `recordStreetViewVisit()`；同一 pano 停留期间用 `touchStreetViewVisit()` 刷新最近浏览时间。最多每 5 秒写一次，写盘合并到 1.5 秒，避免 200 ms 轮询反复序列化整份历史。记录以 panoId 为键。持久化只保留 panoId、最后一次浏览时间 `seenAt`、收藏时间 `bookAt`（秒级时间戳），不再保存 lat/lng、POV、地址、宽高、panoType 或年月。加载时若读到旧版含坐标与 POV 的数组，只抽出这三项并写回 `v: 2`。同一 panoId 只保留一条。
 
-持久化只保留 lat/lng、heading/pitch/zoom、region、locality、seenAt、bookAt、全景宽高、panoType、年月。同一 panoId，或 lat/lng 小数点后前五位完全相同，都只保留一条。加载、列出、写入时都会去重并写回存储，POV 取最近一次。经纬度先按 1e6 收成整数，再取前五位小数做地点键，避免浮点误差漏判。角度按 100 缩放，时间存秒。地址写入 intern 表，重复地名只存一份。缩略图不落盘，按最后浏览的 heading/pitch/zoom 请求 thumbnail；缺少或非法 POV 时使用 heading `0`、pitch `0`、zoom `0`。缩略图以 `.svt-hist-thumb` 铺在行内，失败后再用默认 POV 重试。
+地址、坐标、缩略图朝向、下载尺寸等展示与操作字段来自内存中的 metadata 缓存，不落盘。打开设置面板时（不必进入 History 分区）调用 `prefetchHistoryMetadata()`，按每批最多 100 个 panoId 请求 `GetMetadata`（与社区常用的 batch metadata 相同，参考 [geoguessr-map-making-helper GetMetadata](https://github.com/Saka1zum1/geoguessr-map-making-helper/blob/main/src/services.js)）。缓存只保留列表所需的精简字段。当前正在浏览的全景会直接写入该缓存。缩略图不落盘，优先用 metadata 的 origin heading，否则 heading `0`、pitch `0`、zoom `0`。缩略图以 `.svt-hist-thumb` 铺在行内，进入可视区域附近才赋 `src`，离开后卸掉以释放解码位图；失败后再用默认 POV 重试。
 
 Seen 按最近浏览时间倒序，并按 Today / Yesterday / 日期分组。超过 `HISTORY_MAX` 时按 LRU 丢掉最旧的未见收藏记录；超过 `HISTORY_MAX_AGE_DAYS`（0 为不限期）同样只清 Seen。Bookmark 独立保留，删除 Seen 不会删收藏。快捷键 `bookmarkLocation` 调用 `bookmarkCurrentStreetView()`：若当前 pano 尚未入库则先写入记录，再标记收藏。
 
-每条 Seen 显示 `locality, region`（过长省略）、上次浏览时间，以及进入、复制短链、上传 MMA、下载全景、收藏、删除。Bookmark 显示收藏时间，并用上传 MMA、下载全景替换收藏按钮和上次浏览时间。点击行即可选中，不再使用行内复选框；点击日期分组标题可切换该组全选。搜索按地址过滤。支持全选、反选，以及按 Today / Yesterday / 7 天 / 30 天选中。Seen / Bookmark 使用下划线页签，工具栏不铺底色，窄面板时按钮换行。工具栏显示已选数量。面板宽度不足 640 px 或视口变窄时，History 行改为单列，操作按钮加大并可换行。History 分区图标采用逆时针时钟样式。
+打开 History 分区后，只渲染当前滚动窗口可见数量的地点（按列表可视高度估算，并加少量 overscan）。底部 sentinel 由 `IntersectionObserver` 观察，滚到底后再按同样数量追加。行使用 `content-visibility: auto`，追加走 `DocumentFragment`。搜索按地址或 panoId 过滤；输入做 280 ms 防抖，并在持续输入时最多每 600 ms 刷新一次。搜索结果每次最多渲染 10 条，继续向下滚动再加载 10 条。选中状态记在面板的 id 集合里，全选、反选、按时段选择和点击日期分组都作用于当前过滤结果，不限于已渲染行。
+
+每条 Seen 显示 `locality, region`（过长省略）、上次浏览时间，以及进入、复制短链、上传 MMA、下载全景、收藏、删除。Bookmark 显示收藏时间，并用上传 MMA、下载全景替换收藏按钮和上次浏览时间。点击行即可选中，不再使用行内复选框；点击日期分组标题可切换该组全选。Seen / Bookmark 使用下划线页签，工具栏不铺底色，窄面板时按钮换行。工具栏显示已选数量。面板宽度不足 640 px 或视口变窄时，History 行改为单列，操作按钮加大并可换行。History 分区图标采用逆时针时钟样式。
 
 批量复制导出 `[{lat,lng,heading,pitch,zoom,panoId}, ...]`。批量下载先走 `showSvtDownloadPanel()` 选画质，再复用 `downloadPanoramaImage()`；进度写在 `.svt-set-status`，关闭面板后改到顶部小号 `#svt-hist-progress`（进度条、`done / total`、关闭按钮，不显示 Downloading 文案）。批量上传只列出地图和 `previousTags`，调用 `importLocations()`。
 

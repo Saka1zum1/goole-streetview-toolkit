@@ -100,6 +100,7 @@ function closeSettingsPanel() {
     const finish = () => {
         if (!root.isConnected) return;
         persistHistoryState();
+        if (typeof teardownHistoryPane === 'function') teardownHistoryPane(root);
         stopSettingsPegman(root);
         root.__svtSnailCleanup?.();
         if (typeof root.__svtDragCleanup === 'function') root.__svtDragCleanup();
@@ -522,7 +523,7 @@ function showSettingsPopup() {
                         <label class="svt-set-row">Points of interest<span class="svt-set-switch"><input id="svt-set-poi" type="checkbox"><i></i></span></label>
                         <label class="svt-set-row">Ground arrow<span class="svt-set-switch"><input id="svt-set-ground-arrow" type="checkbox"><i></i></span></label>
                         <label class="svt-set-row">Ground cross<span class="svt-set-switch"><input id="svt-set-ground-cross" type="checkbox"><i></i></span></label>
-                        <label class="svt-set-row">Pointer box<span class="svt-set-switch"><input id="svt-set-pointer-box" type="checkbox"><i></i></span></label>
+                        <label class="svt-set-row">Geometry cursor<span class="svt-set-switch"><input id="svt-set-pointer-box" type="checkbox"><i></i></span></label>
                         <label class="svt-set-row">Navigation panel<span class="svt-set-switch"><input id="svt-set-titlecard" type="checkbox"><i></i></span></label>
                         <label class="svt-set-row">Compass<span class="svt-set-switch"><input id="svt-set-compass" type="checkbox"><i></i></span></label>
                         <label class="svt-set-row">Minimap<span class="svt-set-switch"><input id="svt-set-minimap" type="checkbox"><i></i></span></label>
@@ -679,6 +680,7 @@ function showSettingsPopup() {
     startSettingsSnail(root);
     enableSettingsDrag(root);
     bindHistoryPane(root);
+    if (typeof prefetchHistoryMetadata === 'function') prefetchHistoryMetadata();
     document.addEventListener('keydown', onSettingsPanelKey, true);
     requestAnimationFrame(() => root.classList.add('is-open'));
     root.querySelector('.svt-set-shell').focus();
