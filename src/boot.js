@@ -67,14 +67,17 @@ if (!pageLoaded) {
             if (result && result.panoId) {
                 if(!document.getElementById('note-btn')) return;
                 if( currentPano !== result.panoId){
-                    const provider = document.querySelector(TITLECARD_ATTRIBUTION)?.href;
-                    if(!provider) return;
-                    panoType = provider?.slice(29).startsWith('v') ? 2: 10;
                     currentPano = result.panoId;
+                    panoType = panoMapsFrontend(result.panoId);
+                    const provider = document.querySelector(TITLECARD_ATTRIBUTION)?.href;
+                    if (provider && !isThirdPartyPanoid(result.panoId)) {
+                        panoType = provider.slice(29).startsWith('v') ? 2 : 10;
+                    }
                     await getLOCATION(result);
                     if(LOCATION && LOCATION)updateAltitudeNGeneration();
                     if (LOCATION && coreServiceOn('CORE_REALTIME_EXACT_TIME')) fetchExactCaptureTime();
                     if (LOCATION) recordStreetViewVisit(LOCATION);
+                    else if (result.panoId) recordStreetViewVisit({ panoId: result.panoId, type: panoType });
                     if (compareOn) markTimelinePicks();
                 }
                 else {

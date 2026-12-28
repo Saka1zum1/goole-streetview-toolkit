@@ -138,14 +138,7 @@ function hideLoader() {
 
 async function clickedMapButton() {
     if (CONFIG.MAP_MAKING_API_KEY === 'PASTE_YOUR_KEY_HERE') {
-        await svtDialog({
-            title: 'API Key Required',
-            html: `To save locations to <strong>Map Making App</strong>, you must first configure your API key.<br><br>
-            Please click the <strong>⚙️</strong> icon and enter your API key in the popup.<br><br>
-            You can get your API key by creating one <a href="https://map-making.app/keys" target="_blank" style="color: #007bff; text-decoration: none;"><strong>here</strong></a>.`,
-            confirmButtonText: 'Got it!',
-            allowOutsideClick: true,
-        });
+        await promptMmaApiKeyDialog();
         return;
     }
     if(!MAP_LIST) {
@@ -161,11 +154,15 @@ async function clickedMapButton() {
     }
 
     if(MAP_LIST) {
-        showMapList()
+        await showMapList()
     }
 }
 
-function showMapList() {
+async function showMapList() {
+    if (LOCATION) {
+        await fillOsmAddressIfNeeded(LOCATION);
+        rebuildLocationTags(LOCATION);
+    }
     if(document.getElementById('svt-map-list')) return;
 
     const element = document.createElement('div');
@@ -200,27 +197,33 @@ function showMapList() {
     }
 
 
-    const tagButtonsArr = [];
+    const tagButtonModels = [];
+    const seenTags = new Set();
+    const pushTag = (tag, key) => {
+        const text = String(tag || '').trim();
+        if (!text || seenTags.has(text)) return;
+        seenTags.add(text);
+        tagButtonModels.push({ tag: text, key: key || '' });
+    };
     const defaultTags = LOCATION.tagKeys.map((key, i) => preferTagKeys[key] ? LOCATION.tagFields[i] : null).filter(Boolean);
+    const uniqueDefaultTags = [...new Set(defaultTags)];
     if (LOCATION) {
         for (let i = 0; i < LOCATION.tagFields.length; i++) {
-            tagButtonsArr.push(`
-                <button
-                    class="tag-button"
-                    data-tag="${LOCATION.tagFields[i]}"
-                    data-key="${LOCATION.tagKeys[i]}"
-                >
-                    ${LOCATION.tagFields[i]}
-                </button>
-            `);
+            pushTag(LOCATION.tagFields[i], LOCATION.tagKeys[i]);
         }
     }
     if (previousTags.length > 0) {
-        for (const tag of previousTags) {
-            if (LOCATION.tagFields.includes(tag)) continue;
-            tagButtonsArr.push(`<button class="tag-button" data-tag="${tag}">${tag}</button>`);
-        }
+        for (const tag of previousTags) pushTag(tag, '');
     }
+    const tagButtonsArr = tagButtonModels.map((item) => `
+                <button
+                    class="tag-button"
+                    data-tag="${item.tag}"
+                    ${item.key ? `data-key="${item.key}"` : ''}
+                >
+                    ${item.tag}
+                </button>
+            `);
 
     const mapsArr = MAP_LIST.filter(m => !m.archivedAt).map(buildMapHTML);
 
@@ -231,7 +234,7 @@ function showMapList() {
           <div class="svt-mma-body">
             <h3>Tags (comma separated)</h3>
 
-            <input type="text" class="tag-input" id="svt-map-tags" value="${defaultTags.join(', ')}"/>
+            <input type="text" class="tag-input" id="svt-map-tags" value="${uniqueDefaultTags.join(', ')}"/>
 
             <div class="tag-buttons">
                 ${tagButtonsArr.join('')}

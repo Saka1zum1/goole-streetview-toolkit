@@ -32,7 +32,7 @@
 // @description:ar     وقت التصوير | تنزيل البانوراما | السجل | نسخ بيانات وصفية | استيراد MMA
 // @description:pt-BR  Hora exata | Baixar panoramas | Histórico | Copiar metadados | Importar MMA
 // @namespace    https://greasyfork.org/users/1179204
-// @version      3.0.5.1
+// @version      3.0.5.2
 // @author       KaKa
 // @license      MIT
 // @include      *://maps.google.com/*
@@ -425,11 +425,19 @@ function svtDialog(options = {}) {
             resolve({ value: null, dismiss: null, element: loading });
             return;
         }
+        const block = options.layout === 'block';
+        const confirmText = options.confirmButtonText;
         const dialog = document.createElement('div');
-        dialog.className = 'svt-dialog';
+        dialog.className = 'svt-dialog' + (block ? ' svt-dialog-block' : '');
+        const actions = confirmText
+            ? `<div class="svt-dialog-actions"><button type="button" class="svt-dialog-confirm">${confirmText}</button></div>`
+            : '';
         dialog.innerHTML = `<div class="svt-dialog-backdrop"></div><div class="svt-dialog-shell" role="dialog" aria-modal="true">
+            <div class="svt-dialog-stack">
             <div class="svt-dialog-title">${options.title || ''}</div>
             <div class="svt-dialog-content">${options.html || ''}</div>
+            ${actions}
+            </div>
         </div>`;
         document.body.appendChild(dialog);
         const finish = (value, dismiss) => {
@@ -443,12 +451,86 @@ function svtDialog(options = {}) {
         dialog.querySelector('.svt-dialog-backdrop')?.addEventListener('click', () => {
             if (options.allowOutsideClick !== false) finish(null, 'backdrop');
         });
-        const lifetime = options.timer ?? 3500;
+        dialog.querySelector('.svt-dialog-confirm')?.addEventListener('click', () => finish(true, 'confirm'));
+        const lifetime = options.timer != null ? options.timer : (confirmText ? 0 : 3500);
         if (lifetime > 0) setTimeout(() => finish(null, 'timer'), lifetime);
         dialog.querySelectorAll('select').forEach((select) => {
             select.addEventListener('change', () => finish(select.value, null));
         });
         if (typeof options.didOpen === 'function') options.didOpen();
+    });
+}
+
+const osmAddressCache = new Map();
+
+async function getAddressFromOSM(lat, lng) {
+    const latN = Number(lat);
+    const lngN = Number(lng);
+    if (!Number.isFinite(latN) || !Number.isFinite(lngN)) return null;
+    const key = latN.toFixed(5) + '_' + lngN.toFixed(5);
+    if (osmAddressCache.has(key)) return osmAddressCache.get(key);
+  let result = null;
+    try {
+        const url = 'https://nominatim.openstreetmap.org/reverse?format=json&lat=' + latN + '&lon=' + lngN + '&accept-language=en';
+        const response = await fetch(url);
+        if (!response.ok) throw new Error('HTTP ' + response.status);
+        const data = await response.json();
+        result = data && data.address && typeof data.address === 'object' ? data.address : null;
+    } catch (e) {
+        console.error('Error fetching address from OSM:', e);
+        result = null;
+    }
+    osmAddressCache.set(key, result);
+    return result;
+}
+
+function applyOsmAddressToTarget(target, osm) {
+    if (!target || !osm || typeof osm !== 'object') return target;
+    if (!target.country) {
+        const code = osm.country_code ? String(osm.country_code).toUpperCase() : '';
+        target.country = code || target.country;
+    }
+    if (!target.region) {
+        target.region = osm.state || osm.region || osm.province || osm.territory || osm.county || target.region;
+    }
+    if (!target.locality) {
+        target.locality = osm.city || osm.city_district || osm.town || osm.village || osm.hamlet || target.locality;
+    }
+    if (!target.road) target.road = osm.road || osm.street || osm.pedestrian || target.road;
+    return target;
+}
+
+function needsOsmAddressFallback(target) {
+    if (!CONFIG || !CONFIG.OSM_ADDRESS || !target) return false;
+    if (!target.lat || !target.lng) return false;
+    const missing = !target.country || !target.region || !target.locality;
+    if (!missing) return false;
+    const id = target.panoId || target.id;
+    if (id && isThirdPartyPanoid(id)) return true;
+    if (target.generation === 'ari') return true;
+    return false;
+}
+
+async function fillOsmAddressIfNeeded(target) {
+    if (!needsOsmAddressFallback(target)) return target;
+    const osm = await getAddressFromOSM(target.lat, target.lng);
+    applyOsmAddressToTarget(target, osm);
+    return target;
+}
+
+function mmaApiKeyDialogHtml() {
+    return `To save locations to <strong>Map Making App</strong>, configure your API key in Settings → Integration.<br><br>
+    Create a key <a href="https://map-making.app/keys" target="_blank" rel="noopener noreferrer">on map-making.app</a>, then paste it into the <strong>MapMaking API key</strong> field.`;
+}
+
+async function promptMmaApiKeyDialog() {
+    await svtDialog({
+        title: 'API Key Required',
+        layout: 'block',
+        html: mmaApiKeyDialogHtml(),
+        confirmButtonText: 'Got it',
+        timer: 0,
+        allowOutsideClick: true,
     });
 }
 
@@ -470,6 +552,27 @@ function gmRequest(options) {
             reject(e);
         }
     });
+}
+
+function isThirdPartyPanoid(panoid) {
+    const id = String(panoid || '');
+    if (!id) return false;
+    if (id.startsWith('CIHM0og')) return true;
+    if (id.startsWith('AF1Q')) return true;
+    if (id.startsWith('CAoS')) return true;
+    return id.length > 22;
+}
+
+function panoMapsFrontend(panoid) {
+    return isThirdPartyPanoid(panoid) ? 10 : 2;
+}
+
+function panoMetadataLooksValid(data, panoId) {
+    const entry = data && data[1] && data[1][0];
+    const id = entry && entry[1] && entry[1][1];
+    if (!id || !Array.isArray(entry)) return false;
+    if (panoId && String(id) !== String(panoId)) return false;
+    return entry.length >= 10;
 }
 
 function placePanelAboveCoverageBar(panel) {
@@ -536,8 +639,7 @@ function emptyHistoryState() {
 }
 
 function historyPanoFrontend(id) {
-    const text = String(id || '');
-    return text.startsWith('CAoS') || text.length > 30 ? 10 : 2;
+    return panoMapsFrontend(id);
 }
 
 function historyPov(rec) {
@@ -575,6 +677,8 @@ function slimHistoryMeta(meta, type) {
         zoom: 0,
         region: meta.region || '',
         locality: meta.locality || '',
+        road: meta.road || '',
+        country: meta.country || '',
         w: meta.worldsize ? meta.worldsize[1] : 0,
         h: meta.worldsize ? meta.worldsize[0] : 0,
         type: type || 2,
@@ -593,10 +697,12 @@ function rememberHistoryMeta(id, meta) {
         originHeading: meta.originHeading != null ? meta.originHeading : meta.heading,
         region: meta.region,
         locality: meta.locality,
+        road: meta.road,
+        country: meta.country,
         worldsize: meta.worldsize || (meta.h || meta.w ? [meta.h, meta.w] : null),
         year: meta.year,
         month: meta.month,
-    }, meta.type) : null;
+    }, meta.type != null ? meta.type : panoMapsFrontend(key)) : null;
     if (!slim) return null;
     historyMetaCache.set(key, slim);
     return slim;
@@ -628,9 +734,11 @@ function hydrateHistoryRecord(rec) {
         zoom: meta.zoom || 0,
         region: meta.region || '',
         locality: meta.locality || '',
+        road: meta.road || '',
+        country: meta.country || '',
         w: meta.w || 0,
         h: meta.h || 0,
-        type: meta.type || 2,
+        type: meta.type != null ? meta.type : panoMapsFrontend(rec.id),
         year: meta.year || 0,
         month: meta.month || 0,
     };
@@ -729,14 +837,45 @@ function pruneHistoryState() {
 }
 
 function historyAddress(rec) {
-    return [rec.locality, rec.region].filter(Boolean).join(', ') || rec.id;
+    const line = [rec.locality, rec.region].filter(Boolean).join(', ');
+    if (line) return line;
+    if (rec.road) return rec.road;
+    return rec.id;
 }
 
-function historyThumbUrl(rec, fallback) {
+async function fillOsmHistoryMetaIfNeeded(meta) {
+    if (!meta || !needsOsmAddressFallback(meta)) return meta;
+    const osm = await getAddressFromOSM(meta.lat, meta.lng);
+    applyOsmAddressToTarget(meta, osm);
+    historyMetaCache.set(meta.id, meta);
+    return meta;
+}
+
+function historyThirdPartyThumbUrl(panoId, width, height) {
+    return 'https://lh3.ggpht.com/jsapi2/a/b/c/w' + width + '-h' + height + '/'
+        + encodeURIComponent(String(panoId || ''));
+}
+
+function historyOfficialThumbUrl(rec, fallback) {
     const pov = fallback ? { heading: 0, pitch: 0, zoom: 0 } : historyPov(rec);
     const fov = Math.max(30, Math.min(120, 180 / Math.pow(2, pov.zoom)));
     return 'https://streetviewpixels-pa.googleapis.com/v1/thumbnail?panoid=' + encodeURIComponent(rec.id)
         + '&cb_client=maps_sv.share&w=640&h=240&yaw=' + pov.heading + '&pitch=' + pov.pitch + '&thumbfov=' + fov;
+}
+
+function historyThumbPixelFallback(rec) {
+    const type = rec.type != null ? rec.type : panoMapsFrontend(rec.id);
+    if (type === 10 || isThirdPartyPanoid(rec.id)) return historyOfficialThumbUrl(rec, true);
+    return historyThirdPartyThumbUrl(rec.id, 416, 208);
+}
+
+function historyThumbUrl(rec, fallback) {
+    const type = rec.type != null ? rec.type : panoMapsFrontend(rec.id);
+    if (type === 10 || isThirdPartyPanoid(rec.id)) {
+        const size = fallback ? [416, 208] : [640, 240];
+        return historyThirdPartyThumbUrl(rec.id, size[0], size[1]);
+    }
+    return historyOfficialThumbUrl(rec, fallback);
 }
 
 function historyMapsUrl(rec) {
@@ -809,14 +948,20 @@ async function prefetchHistoryMetadata() {
             const found = new Set();
             for (const entry of entries) {
                 const slim = rememberHistoryMetaEntry(entry);
-                if (slim) found.add(slim.id);
+                if (slim) {
+                    found.add(slim.id);
+                    await fillOsmHistoryMetaIfNeeded(historyMetaCache.get(slim.id));
+                }
             }
             const missing = chunk.filter((id) => !found.has(id) && !historyMetaCache.has(id));
             if (missing.length) {
                 const retryFront = historyPanoFrontend(missing[0]) === 10 ? 2 : 10;
                 try {
                     const retry = await fetchHistoryMetadataBatch(missing, retryFront);
-                    for (const entry of retry) rememberHistoryMetaEntry(entry);
+                    for (const entry of retry) {
+                        const slim = rememberHistoryMetaEntry(entry);
+                        if (slim) await fillOsmHistoryMetaIfNeeded(historyMetaCache.get(slim.id));
+                    }
                 } catch (e) {}
             }
             if (typeof refreshHistoryMetaUi === 'function') refreshHistoryMetaUi();
@@ -837,14 +982,25 @@ async function ensureHistoryMeta(ids) {
             const found = new Set();
             for (const entry of entries) {
                 const slim = rememberHistoryMetaEntry(entry);
-                if (slim) found.add(slim.id);
+                if (slim) {
+                    found.add(slim.id);
+                    await fillOsmHistoryMetaIfNeeded(historyMetaCache.get(slim.id));
+                }
             }
             const retryIds = chunk.filter((id) => !found.has(id));
             if (retryIds.length) {
                 const retry = await fetchHistoryMetadataBatch(retryIds, historyPanoFrontend(retryIds[0]) === 10 ? 2 : 10);
-                for (const entry of retry) rememberHistoryMetaEntry(entry);
+                for (const entry of retry) {
+                    const slim = rememberHistoryMetaEntry(entry);
+                    if (slim) await fillOsmHistoryMetaIfNeeded(historyMetaCache.get(slim.id));
+                }
             }
         } catch (e) {}
+    }
+    const want = [...new Set(ids || [])].filter(Boolean);
+    for (const id of want) {
+        const slim = historyMetaCache.get(id);
+        if (slim) await fillOsmHistoryMetaIfNeeded(slim);
     }
 }
 
@@ -852,6 +1008,9 @@ function recordStreetViewVisit(location) {
     if (typeof coreServiceOn === 'function' && !coreServiceOn('CORE_AUTO_HISTORY')) return;
     if (!location || !location.panoId) return;
     rememberHistoryMeta(location.panoId, location);
+    fillOsmHistoryMetaIfNeeded(historyMetaCache.get(location.panoId)).then(() => {
+        if (typeof refreshHistoryMetaUi === 'function') refreshHistoryMetaUi();
+    });
     const state = loadHistoryState();
     const now = Date.now();
     let rec = state.byId.get(location.panoId);
@@ -1100,9 +1259,25 @@ function readSettingsKeybinds(root) {
     return next;
 }
 
+const SETTINGS_SECTION_IDS = new Set([
+    'core', 'chronograph', 'measure', 'data', 'animation', 'overlay', 'coverage', 'history', 'integration', 'keybinds', 'about',
+]);
+
+function readSettingsSection() {
+    const saved = String(GM_getValue('SVT_SET_SECTION', 'core') || 'core');
+    return SETTINGS_SECTION_IDS.has(saved) ? saved : 'core';
+}
+
+function persistSettingsSection(root) {
+    if (!root) return;
+    const section = root.querySelector('[data-section].is-active')?.dataset.section;
+    if (section && SETTINGS_SECTION_IDS.has(section)) GM_setValue('SVT_SET_SECTION', section);
+}
+
 function closeSettingsPanel() {
     const root = document.getElementById('svt-settings');
     if (!root || root.classList.contains('is-leaving')) return;
+    persistSettingsSection(root);
     root.classList.add('is-leaving');
     root.classList.remove('is-open');
     if (historyDownloadJob.running) {
@@ -1436,7 +1611,7 @@ function showSettingsPopup() {
             <div class="svt-set-body">
                 <nav class="svt-set-nav" aria-label="Settings sections">
                     <label class="svt-set-find">${svtIcon('search')}<input id="svt-set-find" type="search" placeholder="Find a setting"></label>
-                    <button type="button" class="is-active" data-section="core">${svtIcon('core')}<span>Core</span></button>
+                    <button type="button" data-section="core">${svtIcon('core')}<span>Core</span></button>
                     <button type="button" data-section="chronograph">${svtIcon('chronograph')}<span>Chronograph</span></button>
                     <button type="button" data-section="measure">${svtIcon('measure')}<span>Measure</span></button>
                     <button type="button" data-section="data">${svtIcon('data')}<span>Data</span></button>
@@ -1566,7 +1741,7 @@ function showSettingsPopup() {
                         </select></label>
                         <label>Pegman<select id="svt-set-pegman"></select></label>
                     </section>
-                    <section class="svt-set-pane is-active" data-pane="core">
+                    <section class="svt-set-pane" data-pane="core">
                         <h3>${svtIcon('core')}<span>Core</span></h3>
                         <p class="svt-set-core-note">Turn off services that wrap map workers, poll every panorama, or keep extra viewers alive. Changes apply after Save.</p>
                         <label class="svt-set-row">Coverage line filter<span class="svt-set-switch"><input id="svt-set-core-filter" type="checkbox"><i></i></span></label>
@@ -1691,6 +1866,7 @@ function showSettingsPopup() {
     startSettingsSnail(root);
     enableSettingsDrag(root);
     bindHistoryPane(root);
+    activateSettingsSection(root, readSettingsSection());
     if (typeof prefetchHistoryMetadata === 'function') prefetchHistoryMetadata();
     document.addEventListener('keydown', onSettingsPanelKey, true);
     requestAnimationFrame(() => root.classList.add('is-open'));
@@ -2494,8 +2670,8 @@ function historyPaneHtml() {
                 <button type="button" data-hist-tab="bookmark">Bookmark</button>
             </div>
             <label class="svt-hist-search">${svtIcon('search')}<input id="svt-hist-query" type="search" placeholder="Filter by address"></label>
+            <div class="svt-hist-selection"><span class="svt-hist-count" id="svt-hist-count">0 selected</span></div>
             <div class="svt-hist-toolbar">
-                <span class="svt-hist-count" id="svt-hist-count">0 selected</span>
                 <button type="button" data-hist-act="all">Select all</button>
                 <button type="button" data-hist-act="invert">Invert</button>
                 <select id="svt-hist-period">
@@ -2605,7 +2781,9 @@ function bindHistoryThumb(img) {
     img.dataset.bound = '1';
     img.addEventListener('error', () => {
         const fallback = img.dataset.fallback;
+        const alt = img.dataset.altthumb;
         if (fallback && img.src !== fallback) img.src = fallback;
+        else if (alt && img.src !== alt) img.src = alt;
         else img.remove();
     });
 }
@@ -2748,6 +2926,7 @@ function refreshHistoryMetaUi() {
         if (img) {
             img.dataset.src = historyThumbUrl(rec);
             img.dataset.fallback = historyThumbUrl(rec, true);
+            img.dataset.altthumb = historyThumbPixelFallback(rec);
         }
     });
 }
@@ -2787,8 +2966,11 @@ function historyRowHtml(rec, kind, selected) {
            <button type="button" data-hist-row="download" title="Download panorama">${svtIcon('download')}</button>
            <button type="button" data-hist-row="bookmark" class="svt-hist-star${starOn}" title="Bookmark">${svtIcon('star')}</button>
            <button type="button" data-hist-row="delete" title="Delete">${svtIcon('trash')}</button>`;
+    const thumb = historyThumbUrl(rec);
+    const thumbFb = historyThumbUrl(rec, true);
+    const thumbAlt = historyThumbPixelFallback(rec);
     return `<article class="svt-hist-row${selected ? ' is-selected' : ''}" data-id="${rec.id}">
-        <img class="svt-hist-thumb" alt="" data-src="${historyThumbUrl(rec)}" data-fallback="${historyThumbUrl(rec, true)}" decoding="async">
+        <img class="svt-hist-thumb" alt="" data-src="${thumb}" data-fallback="${thumbFb}" data-altthumb="${thumbAlt || ''}" decoding="async">
         <div class="svt-hist-meta">
             <strong title="${address.replace(/"/g, '&quot;')}">${address}</strong>
             <span>${time}</span>
@@ -2839,12 +3021,13 @@ async function downloadHistoryRecords(records) {
 function showHistoryUploadPanel(records) {
     return new Promise(async (resolve) => {
         if (CONFIG.MAP_MAKING_API_KEY === 'PASTE_YOUR_KEY_HERE') {
-            showToast('API key required');
+            await promptMmaApiKeyDialog();
             resolve(false);
             return;
         }
         await ensureHistoryMeta(records.map((rec) => rec.id));
         records = records.map((rec) => getHistoryRecord(rec.id) || rec);
+        const addressLines = records.map((rec) => historyAddress(rec)).filter((line, index, list) => line && list.indexOf(line) === index);
         if (!MAP_LIST) {
             try { MAP_LIST = await getMaps(); } catch (e) { MAP_LIST = null; }
         }
@@ -2863,6 +3046,7 @@ function showHistoryUploadPanel(records) {
             <div class="svt-hist-upload-shell" role="dialog" aria-modal="true">
                 <header><strong>Upload to Map Making</strong><button type="button" data-hist-upload-close>×</button></header>
                 <label>Map<select id="svt-hist-map">${maps.map((m) => `<option value="${m.id}" ${String(m.id) === String(previousMapId) ? 'selected' : ''}>${m.name}</option>`).join('')}</select></label>
+                ${addressLines.length ? `<div class="svt-hist-upload-addrs">${addressLines.map((line) => `<span>${String(line).replace(/</g, '&lt;')}</span>`).join('')}</div>` : ''}
                 <div class="svt-hist-tags">${tags.length ? tags.map((tag) => `<button type="button" class="is-on" data-tag="${tag}">${tag}</button>`).join('') : '<span>No previous tags</span>'}</div>
                 <footer>
                     <button type="button" class="ghost" data-hist-upload-close>Cancel</button>
@@ -3186,14 +3370,7 @@ function hideLoader() {
 
 async function clickedMapButton() {
     if (CONFIG.MAP_MAKING_API_KEY === 'PASTE_YOUR_KEY_HERE') {
-        await svtDialog({
-            title: 'API Key Required',
-            html: `To save locations to <strong>Map Making App</strong>, you must first configure your API key.<br><br>
-            Please click the <strong>⚙️</strong> icon and enter your API key in the popup.<br><br>
-            You can get your API key by creating one <a href="https://map-making.app/keys" target="_blank" style="color: #007bff; text-decoration: none;"><strong>here</strong></a>.`,
-            confirmButtonText: 'Got it!',
-            allowOutsideClick: true,
-        });
+        await promptMmaApiKeyDialog();
         return;
     }
     if(!MAP_LIST) {
@@ -3209,11 +3386,15 @@ async function clickedMapButton() {
     }
 
     if(MAP_LIST) {
-        showMapList()
+        await showMapList()
     }
 }
 
-function showMapList() {
+async function showMapList() {
+    if (LOCATION) {
+        await fillOsmAddressIfNeeded(LOCATION);
+        rebuildLocationTags(LOCATION);
+    }
     if(document.getElementById('svt-map-list')) return;
 
     const element = document.createElement('div');
@@ -3248,27 +3429,33 @@ function showMapList() {
     }
 
 
-    const tagButtonsArr = [];
+    const tagButtonModels = [];
+    const seenTags = new Set();
+    const pushTag = (tag, key) => {
+        const text = String(tag || '').trim();
+        if (!text || seenTags.has(text)) return;
+        seenTags.add(text);
+        tagButtonModels.push({ tag: text, key: key || '' });
+    };
     const defaultTags = LOCATION.tagKeys.map((key, i) => preferTagKeys[key] ? LOCATION.tagFields[i] : null).filter(Boolean);
+    const uniqueDefaultTags = [...new Set(defaultTags)];
     if (LOCATION) {
         for (let i = 0; i < LOCATION.tagFields.length; i++) {
-            tagButtonsArr.push(`
-                <button
-                    class="tag-button"
-                    data-tag="${LOCATION.tagFields[i]}"
-                    data-key="${LOCATION.tagKeys[i]}"
-                >
-                    ${LOCATION.tagFields[i]}
-                </button>
-            `);
+            pushTag(LOCATION.tagFields[i], LOCATION.tagKeys[i]);
         }
     }
     if (previousTags.length > 0) {
-        for (const tag of previousTags) {
-            if (LOCATION.tagFields.includes(tag)) continue;
-            tagButtonsArr.push(`<button class="tag-button" data-tag="${tag}">${tag}</button>`);
-        }
+        for (const tag of previousTags) pushTag(tag, '');
     }
+    const tagButtonsArr = tagButtonModels.map((item) => `
+                <button
+                    class="tag-button"
+                    data-tag="${item.tag}"
+                    ${item.key ? `data-key="${item.key}"` : ''}
+                >
+                    ${item.tag}
+                </button>
+            `);
 
     const mapsArr = MAP_LIST.filter(m => !m.archivedAt).map(buildMapHTML);
 
@@ -3279,7 +3466,7 @@ function showMapList() {
           <div class="svt-mma-body">
             <h3>Tags (comma separated)</h3>
 
-            <input type="text" class="tag-input" id="svt-map-tags" value="${defaultTags.join(', ')}"/>
+            <input type="text" class="tag-input" id="svt-map-tags" value="${uniqueDefaultTags.join(', ')}"/>
 
             <div class="tag-buttons">
                 ${tagButtonsArr.join('')}
@@ -3418,6 +3605,56 @@ function addSettingsButtonToPage() {
         }}, 100)
 }
 
+const SMALLCAM_LEGACY_CODES = new Set(['IN', 'PR', 'CY', 'MK', 'XK', 'ME', 'AL', 'IM', 'GI']);
+
+const SMALLCAM_COUNTRY_FROM = [
+    { codes: ['SE', 'FR', 'ES', 'GR', 'EE', 'LV', 'LT', 'HU', 'SK', 'SI', 'HR', 'TH'], from: [2026, 1] },
+    { codes: ['AT', 'BE', 'TR', 'RO', 'BG', 'LU', 'BA'], from: [2025, 1] },
+    { codes: ['FI'], from: [2025, 7] },
+    { codes: ['BR', 'KE'], from: [2025, 8] },
+    { codes: ['GE'], from: [2025, 9] },
+    { codes: ['MX', 'GH'], from: [2026, 4] },
+    { codes: ['ZA'], from: [2026, 5] },
+    { codes: ['AR'], from: [2026, 6] },
+    { codes: ['PL'], from: [2026, 8] },
+    { codes: ['AU'], from: [2026, 11] },
+];
+
+function captureYearMonth(year, month) {
+    return (Number(year) || 0) * 100 + (Number(month) || 0);
+}
+
+function captureOnOrAfter(year, month, fromYear, fromMonth) {
+    return captureYearMonth(year, month) >= fromYear * 100 + fromMonth;
+}
+
+function regionIncludes(region, ...fragments) {
+    const text = String(region || '').toLowerCase();
+    return fragments.some((part) => text.includes(String(part).toLowerCase()));
+}
+
+function isSmallcamGen4(country, region, year, month) {
+    if (!country) return false;
+    const code = String(country).toUpperCase();
+    if (SMALLCAM_LEGACY_CODES.has(code)) return true;
+    if (code === 'IT') {
+        const sardinia = regionIncludes(region, 'sardinia', 'sardegna');
+        const from = sardinia ? [2026, 1] : [2025, 7];
+        return captureOnOrAfter(year, month, from[0], from[1]);
+    }
+    if (code === 'GB' || code === 'UK') {
+        if (regionIncludes(region, 'wales')) return captureOnOrAfter(year, month, 2025, 1);
+        if (regionIncludes(region, 'scotland')) return captureOnOrAfter(year, month, 2025, 8);
+        if (regionIncludes(region, 'northern ireland')) return captureOnOrAfter(year, month, 2026, 1);
+        if (regionIncludes(region, 'england')) return captureOnOrAfter(year, month, 2026, 8);
+        return false;
+    }
+    for (const rule of SMALLCAM_COUNTRY_FROM) {
+        if (rule.codes.includes(code) && captureOnOrAfter(year, month, rule.from[0], rule.from[1])) return true;
+    }
+    return false;
+}
+
 function parseMeta(data) {
     const tags=[]
 
@@ -3487,11 +3724,10 @@ function parseMeta(data) {
     }
     const generation = String(data[1][0][4]).includes('Google')?getGeneration(worldsize[0], country, lat, date):'ari';
     let camera;
-    if (generation=='Gen4'){
-        if(['IN','PR', 'CY', 'MK', 'XK', 'ME', 'AL', 'IM', 'GI'].includes(country))camera='smallcam'
-        else if (['NA', 'PA' , 'OM', 'QA', 'EC', 'IS', 'FO', 'CR', 'SN', 'NG'].includes(country))camera='gen4trekker'
-    }
-    else camera = generation;
+    if (generation == 'Gen4') {
+        if (isSmallcamGen4(country, region, year, month)) camera = 'smallcam';
+        else if (['NA', 'PA', 'OM', 'QA', 'EC', 'IS', 'FO', 'CR', 'SN', 'NG', 'KE'].includes(country)) camera = 'gen4trekker';
+    } else camera = generation;
     let isNewRoad= !history ? 'newroad' : false
     const tagEntries = [
         ["formattedDate", formattedDate],
@@ -3545,6 +3781,42 @@ function parseMeta(data) {
     }
 }
 
+function rebuildLocationTags(location) {
+    if (!location) return location;
+    const year = location.year;
+    const month = location.month;
+    const date = new Date(year, month - 1);
+    const formattedDate = date.toLocaleString('default', { month: 'short', year: 'numeric' });
+    let isNewRoad = location.history ? false : 'newroad';
+    const tagEntries = [
+        ['formattedDate', formattedDate],
+        ['yearMonth', `${year}-${month}`],
+        ['yearMonthShort', `${String(year).slice(2, 4)}-${month}`],
+        ['year', year],
+        ['monthShort', months[month - 1]],
+        ['monthFull', full_months[month - 1]],
+        ['country', location.country],
+        ['region', location.region],
+        ['locality', location.locality],
+        ['road', location.road],
+        ['generation', location.generation],
+        ['camera', location.camera],
+        ['altitude', location.altitude ? location.altitude.toFixed(2) + 'm' : null],
+        ['isNewRoad', isNewRoad],
+    ];
+    const tagFields = [];
+    const tagKeys = [];
+    for (const [key, value] of tagEntries) {
+        if (value) {
+            tagFields.push(value);
+            tagKeys.push(key);
+        }
+    }
+    location.tagFields = tagFields;
+    location.tagKeys = tagKeys;
+    return location;
+}
+
 function getGeneration(height, country, lat, date, format) {
     if (height === 8192) return format ? 4 : 'Gen4';
     else if (height === 6656) {
@@ -3568,8 +3840,8 @@ function getGeneration(height, country, lat, date, format) {
 function getGenerationIcon(gen){
     switch(gen){
         case 'Gen4':
-            if(['IN','PR', 'CY', 'MK', 'XK', 'ME', 'AL', 'IM', 'GI'].includes(LOCATION.country)) return 'https://cdn.discordapp.com/emojis/1191152665154039928.webp?size=100';
-            else if (['NA', 'PA' , 'OM', 'QA', 'EC', 'IS', 'FO', 'CR', 'SN', 'NG'].includes(LOCATION.country)) return 'https://cdn.discordapp.com/emojis/1245723839380455545.webp?size=100';
+            if (LOCATION.camera === 'smallcam') return 'https://cdn.discordapp.com/emojis/1191152665154039928.webp?size=100';
+            if (['NA', 'PA', 'OM', 'QA', 'EC', 'IS', 'FO', 'CR', 'SN', 'NG'].includes(LOCATION.country)) return 'https://cdn.discordapp.com/emojis/1245723839380455545.webp?size=100';
             return 'https://cdn.discordapp.com/emojis/776224006256197632.webp?size=100';
         case 'BadCam':
             return 'https://cdn.discordapp.com/emojis/1143737630178160660.webp?size=100'
@@ -3584,77 +3856,119 @@ function getGenerationIcon(gen){
 
 async function getLOCATION(result){
     if(!result || !result.panoId) return;
-    const metaData = await fetchGooglePanorama('GetMetadata', result.panoId);
-    if(metaData && metaData[1]?.[0]?.length == 22 || metaData[1]?.[0]?.length == 20) {
+    const panoId = result.panoId;
+    let frontend = panoMapsFrontend(panoId);
+    panoType = frontend;
+    let metaData = await fetchGooglePanorama('GetMetadata', panoId, null, null, frontend);
+    if (!panoMetadataLooksValid(metaData, panoId)) {
+        const alt = frontend === 10 ? 2 : 10;
+        const retry = await fetchGooglePanorama('GetMetadata', panoId, null, null, alt);
+        if (panoMetadataLooksValid(retry, panoId)) {
+            metaData = retry;
+            frontend = alt;
+            panoType = alt;
+        }
+    }
+    if (panoMetadataLooksValid(metaData, panoId)) {
         LOCATION = parseMeta(metaData);
+        LOCATION.type = frontend;
+        await fillOsmAddressIfNeeded(LOCATION);
+        rebuildLocationTags(LOCATION);
         const panel = document.getElementById('svt-settings');
         if (panel) syncSettingsSnailImage(panel);
         return metaData;
     }
 }
 
-async function fetchGooglePanorama(mode, key, range, radius) {
-    if (metadataCache.has(key)) {
-        return metadataCache.get(key);
+const MAPS_JS_RPC_HEADERS = {
+    accept: 'application/json',
+    'content-type': 'application/json+protobuf',
+    'x-user-agent': 'grpc-web-javascript/0.1',
+    'x-client-data': 'CKmdygEIlKHLAQiFoM0BCOXHlDAYvanKARicwc8B',
+};
+
+function mapsJsInternalServiceUrl(mode) {
+    return 'https://maps.googleapis.com/$rpc/google.internal.maps.mapsjs.v1.MapsJsInternalService/' + mode;
+}
+
+function isGetMetadataFrontendEntry(entry) {
+    return Array.isArray(entry) && entry.length === 2 && typeof entry[0] === 'number' && typeof entry[1] === 'string';
+}
+
+function getMetadataPanoField(key, uniformFrontend) {
+    if (Array.isArray(key)) {
+        return key.map((entry) => {
+            if (isGetMetadataFrontendEntry(entry)) return [[entry[0], entry[1]]];
+            const type = uniformFrontend != null ? uniformFrontend : panoType;
+            return [[type, String(entry)]];
+        });
+    }
+    const type = uniformFrontend != null ? uniformFrontend : panoType;
+    return [[[type, String(key)]]];
+}
+
+function metadataCacheKey(mode, key, uniformFrontend) {
+    if (!mode.startsWith('G')) return key;
+    if (typeof key === 'string') return 'G:' + key;
+    if (!Array.isArray(key)) return key;
+    const parts = key.map((entry) => {
+        if (isGetMetadataFrontendEntry(entry)) return entry[0] + ':' + entry[1];
+        const type = uniformFrontend != null ? uniformFrontend : panoType;
+        return type + ':' + String(entry);
+    });
+    parts.sort();
+    return 'G:' + parts.join('|');
+}
+
+async function postMapsJsInternal(mode, payload) {
+    return fetch(mapsJsInternalServiceUrl(mode), {
+        method: 'POST',
+        headers: MAPS_JS_RPC_HEADERS,
+        body: payload,
+        mode: 'cors',
+        credentials: 'omit',
+    });
+}
+
+async function fetchGooglePanorama(mode, key, range, radius, uniformFrontend) {
+    const cacheKey = mode.startsWith('G') ? metadataCacheKey(mode, key, uniformFrontend) : key;
+    if (metadataCache.has(cacheKey)) {
+        return metadataCache.get(cacheKey);
     }
     try {
-        const url = `https://maps.googleapis.com/$rpc/google.internal.maps.mapsjs.v1.MapsJsInternalService/${mode}`;
-        let payload = createPayload(mode, key,range, radius);
-
-        const response = await fetch(url, {
-            method: "POST",
-            headers: {
-                "accept": "application/json",
-                "content-type": "application/json+protobuf",
-                "x-user-agent": "grpc-web-javascript/0.1",
-                "x-client-data": "CKmdygEIlKHLAQiFoM0BCOXHlDAYvanKARicwc8B",
-            },
-            body: payload,
-            mode: "cors",
-            credentials: "omit"
-        });
-
+        const payload = createPayload(mode, key, range, radius, uniformFrontend);
+        const response = await postMapsJsInternal(mode, payload);
         if (!response.ok) {
             console.error(`HTTP error! status: ${response.status}`);
-            return response
-        } else {
-            const data = await response.json();
-            if (mode === 'GetMetadata') {
-                metadataCache.set(key, data);
-            }
-            return data;
+            return response;
         }
+        const data = await response.json();
+        if (mode.startsWith('G')) {
+            metadataCache.set(cacheKey, data);
+        }
+        return data;
     } catch (error) {
         console.error(`Error fetching google panorama: ${error.message}`);
     }
 }
 
-function fetchGooglePanoramaSync(mode, key, range, radius) {
+function fetchGooglePanoramaSync(mode, key, range, radius, uniformFrontend) {
     try {
-        const url =`https://maps.googleapis.com/$rpc/google.internal.maps.mapsjs.v1.MapsJsInternalService/${mode}`;
-
-        const payload = createPayload(mode, key, range, radius);
-
+        const payload = createPayload(mode, key, range, radius, uniformFrontend);
         const xhr = new XMLHttpRequest();
-
-        xhr.open("POST", url, false);
-
-        xhr.setRequestHeader("accept", "application/json");
-        xhr.setRequestHeader("content-type", "application/json+protobuf");
-        xhr.setRequestHeader("x-user-agent", "grpc-web-javascript/0.1");
-        xhr.setRequestHeader("x-client-data", "CKmdygEIlKHLAQiFoM0BCOXHlDAYvanKARicwc8B");
-
+        xhr.open('POST', mapsJsInternalServiceUrl(mode), false);
+        xhr.setRequestHeader('accept', MAPS_JS_RPC_HEADERS.accept);
+        xhr.setRequestHeader('content-type', MAPS_JS_RPC_HEADERS['content-type']);
+        xhr.setRequestHeader('x-user-agent', MAPS_JS_RPC_HEADERS['x-user-agent']);
+        xhr.setRequestHeader('x-client-data', MAPS_JS_RPC_HEADERS['x-client-data']);
         xhr.send(payload);
-
         if (xhr.status !== 200) {
-            console.error("HTTP error! status:", xhr.status);
+            console.error('HTTP error! status:', xhr.status);
             return null;
         }
-
         return xhr.responseText;
-
     } catch (error) {
-        console.error("Error fetching google panorama:", error);
+        console.error('Error fetching google panorama:', error);
         return null;
     }
 }
@@ -3662,42 +3976,23 @@ function fetchGooglePanoramaSync(mode, key, range, radius) {
 async function fetchPanoramaMetadataBatch(panoIds, frontend) {
     const ids = (panoIds || []).filter(Boolean);
     if (!ids.length) return [];
-    const url = 'https://maps.googleapis.com/$rpc/google.internal.maps.mapsjs.v1.MapsJsInternalService/GetMetadata';
-    const payload = JSON.stringify([
-        ['apiv3', null, null, null, 'US', null, null, null, null, null, [[0]]],
-        ['en', 'US'],
-        ids.map((id) => [[frontend || (typeof historyPanoFrontend === 'function' ? historyPanoFrontend(id) : 2), id]]),
-        [[1, 2, 3, 4, 8, 6]],
-    ]);
-    const response = await fetch(url, {
-        method: 'POST',
-        headers: {
-            'accept': 'application/json',
-            'content-type': 'application/json+protobuf',
-            'x-user-agent': 'grpc-web-javascript/0.1',
-            'x-client-data': 'CKmdygEIlKHLAQiFoM0BCOXHlDAYvanKARicwc8B',
-        },
-        body: payload,
-        mode: 'cors',
-        credentials: 'omit',
-    });
-    if (!response.ok) return [];
-    const data = await response.json();
-    return Array.isArray(data?.[1]) ? data[1] : [];
+    const key = frontend != null
+        ? ids
+        : ids.map((id) => [typeof historyPanoFrontend === 'function' ? historyPanoFrontend(id) : 2, id]);
+    const data = await fetchGooglePanorama('GetMetadata', key, null, null, frontend);
+    if (!data || !Array.isArray(data[1])) return [];
+    return data[1];
 }
 
-function createPayload(mode,key,range,radius) {
+function createPayload(mode, key, range, radius, uniformFrontend) {
     var payload;
     if (mode.startsWith('G')) {
-        const panoField = Array.isArray(key)
-        ? key.map(id => [[panoType, id]])
-        : [[[panoType, key]]];
-
+        const panoField = getMetadataPanoField(key, uniformFrontend);
         payload = [
-            ["apiv3", null, null, null, "US", null, null, null, null, null, [[0]]],
-            ["en", "US"],
+            ['apiv3', null, null, null, 'US', null, null, null, null, null, [[0]]],
+            ['en', 'US'],
             panoField,
-            [[1, 2, 3, 4, 8, 6]]
+            [[1, 2, 3, 4, 8, 6]],
         ];
     }
     else {
@@ -4275,29 +4570,40 @@ async function getShortUrl(record) {
     }, (error) => Promise.reject('Request error: ' + error));
 }
 
-async function getCountryName(code) {
+let countryNameDisplay;
+let countryListByCode;
+let countryListLoad;
+
+function countryNameFromIntl(code) {
     try {
-        const res = await gmRequest({ url: "https://cdn.jsdelivr.net/gh/umpirsky/country-list/data/en_US/country.json" });
-        const data = window.JSON.parse(res.responseText);
-        return data[code.toUpperCase()] || "Unknown";
+        if (typeof Intl === 'undefined' || typeof Intl.DisplayNames !== 'function') return '';
+        if (!countryNameDisplay) countryNameDisplay = new Intl.DisplayNames(['en'], { type: 'region' });
+        const key = String(code || '').toUpperCase();
+        if (!key) return '';
+        const name = countryNameDisplay.of(key);
+        if (!name || name === key) return '';
+        return name;
     } catch (e) {
-        return "Unknown";
+        return '';
     }
 }
 
-async function getAddressFromOSM(lat, lng) {
+async function getCountryName(code) {
+    const key = String(code || '').toUpperCase();
+    if (!key) return 'Unknown';
+    const intl = countryNameFromIntl(key);
+    if (intl) return intl;
     try {
-        const url = `https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}&accept-language=en`;
-        const response = await fetch(url);
-
-        if (!response.ok) throw new Error(`HTTP error! Status: ${response.status}`);
-
-        const data = await response.json();
-
-        return data.address;
-    } catch (error) {
-        console.error("Error fetching address from OSM:", error);
-        return "Unknown";
+        if (!countryListByCode) {
+            if (!countryListLoad) {
+                countryListLoad = gmRequest({ url: 'https://cdn.jsdelivr.net/gh/umpirsky/country-list/data/en_US/country.json' })
+                    .then((res) => window.JSON.parse(res.responseText));
+            }
+            countryListByCode = await countryListLoad;
+        }
+        return countryListByCode[key] || 'Unknown';
+    } catch (e) {
+        return 'Unknown';
     }
 }
 
@@ -4448,7 +4754,7 @@ async function generateUpdateReportText() {
             ...activeTypes,
             !LOCATION.history ? ':newroad:' : '',
             genupdate || '',
-            (LOCATION.generation=='Gen4' && (['IN','PR', 'CY', 'MK', 'XK', 'ME', 'AL', 'IM', 'GI'].includes(LOCATION.country)))? ':smallcam:': '',
+            LOCATION.camera === 'smallcam' ? ':smallcam:' : '',
             `${full_months[LOCATION.month - 1]} ${LOCATION.year}`,
             `${position_word} ${LOCATION.locality || LOCATION.road || ''}${(LOCATION.locality || LOCATION.road) ? ', ' : ''}${LOCATION.region}, ${fetchedCountryName}`,
             currentLink || `https://www.google.com/maps/@?api=1&map_action=pano&pano=${LOCATION.panoId}`
@@ -5124,8 +5430,11 @@ return colors;
 const filter = CFG.filter || 'all';
 const hideOfficial = filter === 'unofficial' || filter === 'off';
 const hideUnofficial = filter === 'official' || filter === 'off';
+const styleOn = CFG.enabled !== false;
+if (!styleOn && !hideOfficial && !hideUnofficial) return buf;
 const sameHex = (value, hex) => String(value || '').toLowerCase() === hex;
-const nativeLook = CFG.preset === 'Default'
+const nativeLook = !styleOn || (
+  CFG.preset === 'Default'
   && sameHex(CFG.officialCore, '#129eaf')
   && sameHex(CFG.officialHalo, '#a1e4f2')
   && sameHex(CFG.unofficialCore, '#129eaf')
@@ -5134,9 +5443,10 @@ const nativeLook = CFG.preset === 'Default'
   && sameHex(CFG.photosphereRing, '#129eaf')
   && sameHex(CFG.photosphereFill, '#12b5cb')
   && sameHex(CFG.areaColor, '#549fb8')
-  && !CFG.blobbyLowZoom;
+  && !CFG.blobbyLowZoom
+);
 if (nativeLook && !hideOfficial && !hideUnofficial) return buf;
-const recolor = !nativeLook;
+const recolor = styleOn && !nativeLook;
 
 const offCore = hexToRgb24(CFG.officialCore, 0x129eaf);
 const offHalo = hexToRgb24(CFG.officialHalo, 0xa1e4f2);
@@ -5752,8 +6062,13 @@ function installStereoRoadLabelHook() {
 }
 
 function coverageStyleNeedsHook(styleCfg) {
-    // Always wrap map workers so a later unofficial/official/all switch can rewrite svv cc.
-    return true;
+    const cfg = styleCfg || getCoverageStyleConfig();
+    const filterActive = cfg.filter && cfg.filter !== 'all';
+    if (typeof coreServiceOn === 'function') {
+        if (coreServiceOn('CORE_COVERAGE_STYLE')) return true;
+        return coreServiceOn('CORE_COVERAGE_FILTER') && filterActive;
+    }
+    return cfg.enabled !== false || filterActive;
 }
 
 function installCoverageStyleWorkerHook() {
@@ -10364,14 +10679,17 @@ if (!pageLoaded) {
             if (result && result.panoId) {
                 if(!document.getElementById('note-btn')) return;
                 if( currentPano !== result.panoId){
-                    const provider = document.querySelector(TITLECARD_ATTRIBUTION)?.href;
-                    if(!provider) return;
-                    panoType = provider?.slice(29).startsWith('v') ? 2: 10;
                     currentPano = result.panoId;
+                    panoType = panoMapsFrontend(result.panoId);
+                    const provider = document.querySelector(TITLECARD_ATTRIBUTION)?.href;
+                    if (provider && !isThirdPartyPanoid(result.panoId)) {
+                        panoType = provider.slice(29).startsWith('v') ? 2 : 10;
+                    }
                     await getLOCATION(result);
                     if(LOCATION && LOCATION)updateAltitudeNGeneration();
                     if (LOCATION && coreServiceOn('CORE_REALTIME_EXACT_TIME')) fetchExactCaptureTime();
                     if (LOCATION) recordStreetViewVisit(LOCATION);
+                    else if (result.panoId) recordStreetViewVisit({ panoId: result.panoId, type: panoType });
                     if (compareOn) markTimelinePicks();
                 }
                 else {
@@ -12380,9 +12698,6 @@ linear-gradient(90deg, rgba(122, 244, 255, 0.09) 1px, transparent 1px);
   #svt-settings .svt-set-row { grid-template-columns: minmax(0, 1fr) auto auto !important; }
   #svt-settings .svt-hist-tabs { gap:12px; }
   #svt-settings .svt-hist-toolbar { gap:4px; }
-  #svt-settings .svt-hist-toolbar button { flex:1 1 auto; min-width:0; }
-  #svt-settings .svt-hist-toolbar select { flex:1 1 140px; min-width:0; }
-  #svt-settings .svt-hist-count { flex:1 0 100%; }
 }
 @media (max-width: 720px) {
   #svt-settings { --svt-snail-size: 22px; }
@@ -12390,9 +12705,8 @@ linear-gradient(90deg, rgba(122, 244, 255, 0.09) 1px, transparent 1px);
   #svt-settings .svt-hist-row { grid-template-columns: minmax(0,1fr); min-height:78px; }
   #svt-settings .svt-hist-actions { justify-content: flex-end; flex-wrap: wrap; }
   #svt-settings .svt-hist-actions button { width:32px; height:32px; }
-  #svt-settings .svt-hist-toolbar button { padding:8px 10px; flex:1 1 auto; }
+  #svt-settings .svt-hist-toolbar button { padding:8px 10px; }
   #svt-settings .svt-hist-tabs { overflow-x:auto; }
-  #svt-settings .svt-hist-count { flex:1 0 100%; }
   #svt-settings .svt-set-custom-select { width: 100%; }
   #svt-settings .svt-hist-toolbar { gap: 4px; }
   #svt-settings .svt-set-btn { min-width: 0; }
@@ -12443,15 +12757,27 @@ transition-duration: 0.01ms !important;
 }
 
 /* Toolkit custom dialogs and settings controls */
-.svt-toast { position: fixed; left: 50%; top: 12px; z-index: 100000; transform: translate(-50%, -12px); opacity: 0; padding: 8px 12px; border-radius: 8px; background: #202124; border: 1px solid #dadce0; color: #fff; box-shadow: 0 4px 16px rgba(60,64,67,.28); transition: .22s ease; font: 13px "Google Sans",Roboto,Arial,sans-serif; white-space: nowrap; }
+.svt-toast { position: fixed; left: 50%; top: 12px; z-index: 100000; transform: translate(-50%, -12px); opacity: 0; padding: 8px 12px; border-radius: 8px; background: #202124; border: 1px solid var(--svt-cyan); color: #fff; box-shadow: 0 4px 16px rgba(60,64,67,.28); transition: .22s ease; font: 13px "Google Sans",Roboto,Arial,sans-serif; white-space: nowrap; }
 .svt-toast.is-visible { opacity: 1; transform: translate(-50%, 0); }
 .svt-dialog { position: fixed; inset: 0 0 auto 0; z-index: 100001; display:flex; justify-content:center; pointer-events:none; background:transparent; font: 13px "Google Sans",Roboto,Arial,sans-serif; animation:svt-dialog-rise .22s cubic-bezier(.16,1,.3,1) both; }
 .svt-dialog.is-leaving { animation:svt-dialog-fade-up .22s ease both; }
 .svt-dialog-backdrop { display:none; }
 .svt-dialog-shell { position: relative; width:auto; max-width:min(560px,calc(100vw - 24px)); margin-top:12px; display:flex; align-items:center; gap:10px; overflow:hidden; padding:8px 10px; border-radius:8px; border:1px solid #dadce0; background:#fff; color:#202124; box-shadow:0 4px 16px rgba(60,64,67,.28); pointer-events:auto; }
+.svt-dialog-stack { display:flex; align-items:center; gap:10px; min-width:0; }
+.svt-dialog-block .svt-dialog-shell { align-items:stretch; padding:12px 14px; }
+.svt-dialog-block .svt-dialog-stack { flex-direction:column; align-items:stretch; gap:10px; width:100%; }
 .svt-dialog-title { margin:0; font-size:14px; font-weight:600; white-space:nowrap; }
+.svt-dialog-block .svt-dialog-title { white-space:normal; }
 .svt-dialog-content { color:#5f6368; line-height:1.2; white-space:nowrap; }
+.svt-dialog-block .svt-dialog-content { white-space:normal; line-height:1.45; font-size:13px; }
+.svt-dialog-content a { color:#1a73e8; text-decoration:none; }
+.svt-dialog-content a:hover { text-decoration:underline; }
 .svt-dialog-content:empty { display:none; }
+.svt-dialog-actions { display:flex; justify-content:flex-end; }
+.svt-dialog-confirm { border:1px solid #dadce0; border-radius:6px; background:#f8f9fa; color:#202124; font:inherit; font-size:13px; font-weight:500; padding:6px 14px; cursor:pointer; }
+.svt-dialog-confirm:hover { background:#f1f3f4; }
+.svt-hist-upload-addrs { display:flex; flex-direction:column; gap:4px; max-height:120px; overflow:auto; color:#8eacb8; font-size:12px; padding:6px 0; }
+.svt-hist-upload-addrs span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .svt-dialog-select { width:auto; padding:5px 7px; border-radius:6px; background:#fff; color:#202124; border:1px solid #dadce0; }
 .svt-dialog-loading .svt-dialog-shell { width:auto; display:flex; place-items:center; gap:8px; }
 .svt-dialog-spinner { width:28px;height:28px;border-radius:50%;border:3px solid rgba(122,244,255,.2);border-top-color:#7af4ff;animation:svt-set-spin 1s linear infinite; }
@@ -12511,8 +12837,14 @@ transition-duration: 0.01ms !important;
 #svt-settings .svt-hist-search input { flex:1; width:auto; height:34px; border:0; background:transparent; color:#eafcff; font:inherit; outline:none; text-align:center; }
 #svt-settings .svt-hist-check input,
 #svt-settings .svt-hist-group header input { width:14px; height:14px; }
-#svt-settings .svt-hist-count { color:#8eacb8; font-size:12px; margin-right:auto; }
-#svt-settings .svt-hist-toolbar { display:flex; flex-wrap:wrap; gap:6px; align-items:center; padding:2px 0 4px; background:transparent; }
+#svt-settings .svt-hist-selection { padding:0 0 4px; min-height:18px; }
+#svt-settings .svt-hist-count { display:block; color:#8eacb8; font-size:12px; line-height:1.3; }
+#svt-settings .svt-hist-toolbar {
+  display:flex; flex-wrap:nowrap; gap:6px; align-items:center; padding:2px 0 6px; background:transparent;
+  overflow-x:auto; overscroll-behavior-x:contain; scrollbar-width:thin;
+}
+#svt-settings .svt-hist-toolbar button,
+#svt-settings .svt-hist-toolbar select { flex:0 0 auto; white-space:nowrap; }
 #svt-settings .svt-hist-row:hover { border-color:rgba(122,244,255,.32); }
 #svt-settings .svt-hist-row:focus-within { outline:1px solid rgba(122,244,255,.4); }
 #svt-settings .svt-hist-toolbar select { width:auto; min-width:132px; height:30px; border:1px solid rgba(122,244,255,.18); border-radius:8px; background:#091923; color:#eafcff; padding:0 8px; }
@@ -12569,9 +12901,6 @@ transition-duration: 0.01ms !important;
   #svt-settings .svt-hist-actions { justify-content: flex-end; flex-wrap: wrap; }
   #svt-settings .svt-hist-tabs { gap:12px; overflow-x:auto; }
   #svt-settings .svt-hist-toolbar { gap:4px; }
-  #svt-settings .svt-hist-toolbar button { flex:1 1 auto; min-width:0; }
-  #svt-settings .svt-hist-toolbar select { flex:1 1 140px; min-width:0; }
-  #svt-settings .svt-hist-count { flex:1 0 100%; }
 }
 @media (max-width: 720px) {
   #svt-settings .svt-hist-row { grid-template-columns: minmax(0,1fr); min-height:78px; }

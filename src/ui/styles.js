@@ -1870,9 +1870,6 @@ linear-gradient(90deg, rgba(122, 244, 255, 0.09) 1px, transparent 1px);
   #svt-settings .svt-set-row { grid-template-columns: minmax(0, 1fr) auto auto !important; }
   #svt-settings .svt-hist-tabs { gap:12px; }
   #svt-settings .svt-hist-toolbar { gap:4px; }
-  #svt-settings .svt-hist-toolbar button { flex:1 1 auto; min-width:0; }
-  #svt-settings .svt-hist-toolbar select { flex:1 1 140px; min-width:0; }
-  #svt-settings .svt-hist-count { flex:1 0 100%; }
 }
 @media (max-width: 720px) {
   #svt-settings { --svt-snail-size: 22px; }
@@ -1880,9 +1877,8 @@ linear-gradient(90deg, rgba(122, 244, 255, 0.09) 1px, transparent 1px);
   #svt-settings .svt-hist-row { grid-template-columns: minmax(0,1fr); min-height:78px; }
   #svt-settings .svt-hist-actions { justify-content: flex-end; flex-wrap: wrap; }
   #svt-settings .svt-hist-actions button { width:32px; height:32px; }
-  #svt-settings .svt-hist-toolbar button { padding:8px 10px; flex:1 1 auto; }
+  #svt-settings .svt-hist-toolbar button { padding:8px 10px; }
   #svt-settings .svt-hist-tabs { overflow-x:auto; }
-  #svt-settings .svt-hist-count { flex:1 0 100%; }
   #svt-settings .svt-set-custom-select { width: 100%; }
   #svt-settings .svt-hist-toolbar { gap: 4px; }
   #svt-settings .svt-set-btn { min-width: 0; }
@@ -1933,15 +1929,27 @@ transition-duration: 0.01ms !important;
 }
 
 /* Toolkit custom dialogs and settings controls */
-.svt-toast { position: fixed; left: 50%; top: 12px; z-index: 100000; transform: translate(-50%, -12px); opacity: 0; padding: 8px 12px; border-radius: 8px; background: #202124; border: 1px solid #dadce0; color: #fff; box-shadow: 0 4px 16px rgba(60,64,67,.28); transition: .22s ease; font: 13px "Google Sans",Roboto,Arial,sans-serif; white-space: nowrap; }
+.svt-toast { position: fixed; left: 50%; top: 12px; z-index: 100000; transform: translate(-50%, -12px); opacity: 0; padding: 8px 12px; border-radius: 8px; background: #202124; border: 1px solid var(--svt-cyan); color: #fff; box-shadow: 0 4px 16px rgba(60,64,67,.28); transition: .22s ease; font: 13px "Google Sans",Roboto,Arial,sans-serif; white-space: nowrap; }
 .svt-toast.is-visible { opacity: 1; transform: translate(-50%, 0); }
 .svt-dialog { position: fixed; inset: 0 0 auto 0; z-index: 100001; display:flex; justify-content:center; pointer-events:none; background:transparent; font: 13px "Google Sans",Roboto,Arial,sans-serif; animation:svt-dialog-rise .22s cubic-bezier(.16,1,.3,1) both; }
 .svt-dialog.is-leaving { animation:svt-dialog-fade-up .22s ease both; }
 .svt-dialog-backdrop { display:none; }
 .svt-dialog-shell { position: relative; width:auto; max-width:min(560px,calc(100vw - 24px)); margin-top:12px; display:flex; align-items:center; gap:10px; overflow:hidden; padding:8px 10px; border-radius:8px; border:1px solid #dadce0; background:#fff; color:#202124; box-shadow:0 4px 16px rgba(60,64,67,.28); pointer-events:auto; }
+.svt-dialog-stack { display:flex; align-items:center; gap:10px; min-width:0; }
+.svt-dialog-block .svt-dialog-shell { align-items:stretch; padding:12px 14px; }
+.svt-dialog-block .svt-dialog-stack { flex-direction:column; align-items:stretch; gap:10px; width:100%; }
 .svt-dialog-title { margin:0; font-size:14px; font-weight:600; white-space:nowrap; }
+.svt-dialog-block .svt-dialog-title { white-space:normal; }
 .svt-dialog-content { color:#5f6368; line-height:1.2; white-space:nowrap; }
+.svt-dialog-block .svt-dialog-content { white-space:normal; line-height:1.45; font-size:13px; }
+.svt-dialog-content a { color:#1a73e8; text-decoration:none; }
+.svt-dialog-content a:hover { text-decoration:underline; }
 .svt-dialog-content:empty { display:none; }
+.svt-dialog-actions { display:flex; justify-content:flex-end; }
+.svt-dialog-confirm { border:1px solid #dadce0; border-radius:6px; background:#f8f9fa; color:#202124; font:inherit; font-size:13px; font-weight:500; padding:6px 14px; cursor:pointer; }
+.svt-dialog-confirm:hover { background:#f1f3f4; }
+.svt-hist-upload-addrs { display:flex; flex-direction:column; gap:4px; max-height:120px; overflow:auto; color:#8eacb8; font-size:12px; padding:6px 0; }
+.svt-hist-upload-addrs span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .svt-dialog-select { width:auto; padding:5px 7px; border-radius:6px; background:#fff; color:#202124; border:1px solid #dadce0; }
 .svt-dialog-loading .svt-dialog-shell { width:auto; display:flex; place-items:center; gap:8px; }
 .svt-dialog-spinner { width:28px;height:28px;border-radius:50%;border:3px solid rgba(122,244,255,.2);border-top-color:#7af4ff;animation:svt-set-spin 1s linear infinite; }
@@ -2001,8 +2009,14 @@ transition-duration: 0.01ms !important;
 #svt-settings .svt-hist-search input { flex:1; width:auto; height:34px; border:0; background:transparent; color:#eafcff; font:inherit; outline:none; text-align:center; }
 #svt-settings .svt-hist-check input,
 #svt-settings .svt-hist-group header input { width:14px; height:14px; }
-#svt-settings .svt-hist-count { color:#8eacb8; font-size:12px; margin-right:auto; }
-#svt-settings .svt-hist-toolbar { display:flex; flex-wrap:wrap; gap:6px; align-items:center; padding:2px 0 4px; background:transparent; }
+#svt-settings .svt-hist-selection { padding:0 0 4px; min-height:18px; }
+#svt-settings .svt-hist-count { display:block; color:#8eacb8; font-size:12px; line-height:1.3; }
+#svt-settings .svt-hist-toolbar {
+  display:flex; flex-wrap:nowrap; gap:6px; align-items:center; padding:2px 0 6px; background:transparent;
+  overflow-x:auto; overscroll-behavior-x:contain; scrollbar-width:thin;
+}
+#svt-settings .svt-hist-toolbar button,
+#svt-settings .svt-hist-toolbar select { flex:0 0 auto; white-space:nowrap; }
 #svt-settings .svt-hist-row:hover { border-color:rgba(122,244,255,.32); }
 #svt-settings .svt-hist-row:focus-within { outline:1px solid rgba(122,244,255,.4); }
 #svt-settings .svt-hist-toolbar select { width:auto; min-width:132px; height:30px; border:1px solid rgba(122,244,255,.18); border-radius:8px; background:#091923; color:#eafcff; padding:0 8px; }
@@ -2059,9 +2073,6 @@ transition-duration: 0.01ms !important;
   #svt-settings .svt-hist-actions { justify-content: flex-end; flex-wrap: wrap; }
   #svt-settings .svt-hist-tabs { gap:12px; overflow-x:auto; }
   #svt-settings .svt-hist-toolbar { gap:4px; }
-  #svt-settings .svt-hist-toolbar button { flex:1 1 auto; min-width:0; }
-  #svt-settings .svt-hist-toolbar select { flex:1 1 140px; min-width:0; }
-  #svt-settings .svt-hist-count { flex:1 0 100%; }
 }
 @media (max-width: 720px) {
   #svt-settings .svt-hist-row { grid-template-columns: minmax(0,1fr); min-height:78px; }

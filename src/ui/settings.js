@@ -89,9 +89,25 @@ function readSettingsKeybinds(root) {
     return next;
 }
 
+const SETTINGS_SECTION_IDS = new Set([
+    'core', 'chronograph', 'measure', 'data', 'animation', 'overlay', 'coverage', 'history', 'integration', 'keybinds', 'about',
+]);
+
+function readSettingsSection() {
+    const saved = String(GM_getValue('SVT_SET_SECTION', 'core') || 'core');
+    return SETTINGS_SECTION_IDS.has(saved) ? saved : 'core';
+}
+
+function persistSettingsSection(root) {
+    if (!root) return;
+    const section = root.querySelector('[data-section].is-active')?.dataset.section;
+    if (section && SETTINGS_SECTION_IDS.has(section)) GM_setValue('SVT_SET_SECTION', section);
+}
+
 function closeSettingsPanel() {
     const root = document.getElementById('svt-settings');
     if (!root || root.classList.contains('is-leaving')) return;
+    persistSettingsSection(root);
     root.classList.add('is-leaving');
     root.classList.remove('is-open');
     if (historyDownloadJob.running) {
@@ -425,7 +441,7 @@ function showSettingsPopup() {
             <div class="svt-set-body">
                 <nav class="svt-set-nav" aria-label="Settings sections">
                     <label class="svt-set-find">${svtIcon('search')}<input id="svt-set-find" type="search" placeholder="Find a setting"></label>
-                    <button type="button" class="is-active" data-section="core">${svtIcon('core')}<span>Core</span></button>
+                    <button type="button" data-section="core">${svtIcon('core')}<span>Core</span></button>
                     <button type="button" data-section="chronograph">${svtIcon('chronograph')}<span>Chronograph</span></button>
                     <button type="button" data-section="measure">${svtIcon('measure')}<span>Measure</span></button>
                     <button type="button" data-section="data">${svtIcon('data')}<span>Data</span></button>
@@ -555,7 +571,7 @@ function showSettingsPopup() {
                         </select></label>
                         <label>Pegman<select id="svt-set-pegman"></select></label>
                     </section>
-                    <section class="svt-set-pane is-active" data-pane="core">
+                    <section class="svt-set-pane" data-pane="core">
                         <h3>${svtIcon('core')}<span>Core</span></h3>
                         <p class="svt-set-core-note">Turn off services that wrap map workers, poll every panorama, or keep extra viewers alive. Changes apply after Save.</p>
                         <label class="svt-set-row">Coverage line filter<span class="svt-set-switch"><input id="svt-set-core-filter" type="checkbox"><i></i></span></label>
@@ -680,6 +696,7 @@ function showSettingsPopup() {
     startSettingsSnail(root);
     enableSettingsDrag(root);
     bindHistoryPane(root);
+    activateSettingsSection(root, readSettingsSection());
     if (typeof prefetchHistoryMetadata === 'function') prefetchHistoryMetadata();
     document.addEventListener('keydown', onSettingsPanelKey, true);
     requestAnimationFrame(() => root.classList.add('is-open'));

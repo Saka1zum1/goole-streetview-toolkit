@@ -46,8 +46,7 @@ function emptyHistoryState() {
 }
 
 function historyPanoFrontend(id) {
-    const text = String(id || '');
-    return text.startsWith('CAoS') || text.length > 30 ? 10 : 2;
+    return panoMapsFrontend(id);
 }
 
 function historyPov(rec) {
@@ -85,6 +84,8 @@ function slimHistoryMeta(meta, type) {
         zoom: 0,
         region: meta.region || '',
         locality: meta.locality || '',
+        road: meta.road || '',
+        country: meta.country || '',
         w: meta.worldsize ? meta.worldsize[1] : 0,
         h: meta.worldsize ? meta.worldsize[0] : 0,
         type: type || 2,
@@ -103,10 +104,12 @@ function rememberHistoryMeta(id, meta) {
         originHeading: meta.originHeading != null ? meta.originHeading : meta.heading,
         region: meta.region,
         locality: meta.locality,
+        road: meta.road,
+        country: meta.country,
         worldsize: meta.worldsize || (meta.h || meta.w ? [meta.h, meta.w] : null),
         year: meta.year,
         month: meta.month,
-    }, meta.type) : null;
+    }, meta.type != null ? meta.type : panoMapsFrontend(key)) : null;
     if (!slim) return null;
     historyMetaCache.set(key, slim);
     return slim;
@@ -138,9 +141,11 @@ function hydrateHistoryRecord(rec) {
         zoom: meta.zoom || 0,
         region: meta.region || '',
         locality: meta.locality || '',
+        road: meta.road || '',
+        country: meta.country || '',
         w: meta.w || 0,
         h: meta.h || 0,
-        type: meta.type || 2,
+        type: meta.type != null ? meta.type : panoMapsFrontend(rec.id),
         year: meta.year || 0,
         month: meta.month || 0,
     };
@@ -239,14 +244,45 @@ function pruneHistoryState() {
 }
 
 function historyAddress(rec) {
-    return [rec.locality, rec.region].filter(Boolean).join(', ') || rec.id;
+    const line = [rec.locality, rec.region].filter(Boolean).join(', ');
+    if (line) return line;
+    if (rec.road) return rec.road;
+    return rec.id;
 }
 
-function historyThumbUrl(rec, fallback) {
+async function fillOsmHistoryMetaIfNeeded(meta) {
+    if (!meta || !needsOsmAddressFallback(meta)) return meta;
+    const osm = await getAddressFromOSM(meta.lat, meta.lng);
+    applyOsmAddressToTarget(meta, osm);
+    historyMetaCache.set(meta.id, meta);
+    return meta;
+}
+
+function historyThirdPartyThumbUrl(panoId, width, height) {
+    return 'https://lh3.ggpht.com/jsapi2/a/b/c/w' + width + '-h' + height + '/'
+        + encodeURIComponent(String(panoId || ''));
+}
+
+function historyOfficialThumbUrl(rec, fallback) {
     const pov = fallback ? { heading: 0, pitch: 0, zoom: 0 } : historyPov(rec);
     const fov = Math.max(30, Math.min(120, 180 / Math.pow(2, pov.zoom)));
     return 'https://streetviewpixels-pa.googleapis.com/v1/thumbnail?panoid=' + encodeURIComponent(rec.id)
         + '&cb_client=maps_sv.share&w=640&h=240&yaw=' + pov.heading + '&pitch=' + pov.pitch + '&thumbfov=' + fov;
+}
+
+function historyThumbPixelFallback(rec) {
+    const type = rec.type != null ? rec.type : panoMapsFrontend(rec.id);
+    if (type === 10 || isThirdPartyPanoid(rec.id)) return historyOfficialThumbUrl(rec, true);
+    return historyThirdPartyThumbUrl(rec.id, 416, 208);
+}
+
+function historyThumbUrl(rec, fallback) {
+    const type = rec.type != null ? rec.type : panoMapsFrontend(rec.id);
+    if (type === 10 || isThirdPartyPanoid(rec.id)) {
+        const size = fallback ? [416, 208] : [640, 240];
+        return historyThirdPartyThumbUrl(rec.id, size[0], size[1]);
+    }
+    return historyOfficialThumbUrl(rec, fallback);
 }
 
 function historyMapsUrl(rec) {
@@ -319,14 +355,20 @@ async function prefetchHistoryMetadata() {
             const found = new Set();
             for (const entry of entries) {
                 const slim = rememberHistoryMetaEntry(entry);
-                if (slim) found.add(slim.id);
+                if (slim) {
+                    found.add(slim.id);
+                    await fillOsmHistoryMetaIfNeeded(historyMetaCache.get(slim.id));
+                }
             }
             const missing = chunk.filter((id) => !found.has(id) && !historyMetaCache.has(id));
             if (missing.length) {
                 const retryFront = historyPanoFrontend(missing[0]) === 10 ? 2 : 10;
                 try {
                     const retry = await fetchHistoryMetadataBatch(missing, retryFront);
-                    for (const entry of retry) rememberHistoryMetaEntry(entry);
+                    for (const entry of retry) {
+                        const slim = rememberHistoryMetaEntry(entry);
+                        if (slim) await fillOsmHistoryMetaIfNeeded(historyMetaCache.get(slim.id));
+                    }
                 } catch (e) {}
             }
             if (typeof refreshHistoryMetaUi === 'function') refreshHistoryMetaUi();
@@ -347,14 +389,25 @@ async function ensureHistoryMeta(ids) {
             const found = new Set();
             for (const entry of entries) {
                 const slim = rememberHistoryMetaEntry(entry);
-                if (slim) found.add(slim.id);
+                if (slim) {
+                    found.add(slim.id);
+                    await fillOsmHistoryMetaIfNeeded(historyMetaCache.get(slim.id));
+                }
             }
             const retryIds = chunk.filter((id) => !found.has(id));
             if (retryIds.length) {
                 const retry = await fetchHistoryMetadataBatch(retryIds, historyPanoFrontend(retryIds[0]) === 10 ? 2 : 10);
-                for (const entry of retry) rememberHistoryMetaEntry(entry);
+                for (const entry of retry) {
+                    const slim = rememberHistoryMetaEntry(entry);
+                    if (slim) await fillOsmHistoryMetaIfNeeded(historyMetaCache.get(slim.id));
+                }
             }
         } catch (e) {}
+    }
+    const want = [...new Set(ids || [])].filter(Boolean);
+    for (const id of want) {
+        const slim = historyMetaCache.get(id);
+        if (slim) await fillOsmHistoryMetaIfNeeded(slim);
     }
 }
 
@@ -362,6 +415,9 @@ function recordStreetViewVisit(location) {
     if (typeof coreServiceOn === 'function' && !coreServiceOn('CORE_AUTO_HISTORY')) return;
     if (!location || !location.panoId) return;
     rememberHistoryMeta(location.panoId, location);
+    fillOsmHistoryMetaIfNeeded(historyMetaCache.get(location.panoId)).then(() => {
+        if (typeof refreshHistoryMetaUi === 'function') refreshHistoryMetaUi();
+    });
     const state = loadHistoryState();
     const now = Date.now();
     let rec = state.byId.get(location.panoId);

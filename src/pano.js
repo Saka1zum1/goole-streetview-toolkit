@@ -1,3 +1,53 @@
+const SMALLCAM_LEGACY_CODES = new Set(['IN', 'PR', 'CY', 'MK', 'XK', 'ME', 'AL', 'IM', 'GI']);
+
+const SMALLCAM_COUNTRY_FROM = [
+    { codes: ['SE', 'FR', 'ES', 'GR', 'EE', 'LV', 'LT', 'HU', 'SK', 'SI', 'HR', 'TH'], from: [2026, 1] },
+    { codes: ['AT', 'BE', 'TR', 'RO', 'BG', 'LU', 'BA'], from: [2025, 1] },
+    { codes: ['FI'], from: [2025, 7] },
+    { codes: ['BR', 'KE'], from: [2025, 8] },
+    { codes: ['GE'], from: [2025, 9] },
+    { codes: ['MX', 'GH'], from: [2026, 4] },
+    { codes: ['ZA'], from: [2026, 5] },
+    { codes: ['AR'], from: [2026, 6] },
+    { codes: ['PL'], from: [2026, 8] },
+    { codes: ['AU'], from: [2026, 11] },
+];
+
+function captureYearMonth(year, month) {
+    return (Number(year) || 0) * 100 + (Number(month) || 0);
+}
+
+function captureOnOrAfter(year, month, fromYear, fromMonth) {
+    return captureYearMonth(year, month) >= fromYear * 100 + fromMonth;
+}
+
+function regionIncludes(region, ...fragments) {
+    const text = String(region || '').toLowerCase();
+    return fragments.some((part) => text.includes(String(part).toLowerCase()));
+}
+
+function isSmallcamGen4(country, region, year, month) {
+    if (!country) return false;
+    const code = String(country).toUpperCase();
+    if (SMALLCAM_LEGACY_CODES.has(code)) return true;
+    if (code === 'IT') {
+        const sardinia = regionIncludes(region, 'sardinia', 'sardegna');
+        const from = sardinia ? [2026, 1] : [2025, 7];
+        return captureOnOrAfter(year, month, from[0], from[1]);
+    }
+    if (code === 'GB' || code === 'UK') {
+        if (regionIncludes(region, 'wales')) return captureOnOrAfter(year, month, 2025, 1);
+        if (regionIncludes(region, 'scotland')) return captureOnOrAfter(year, month, 2025, 8);
+        if (regionIncludes(region, 'northern ireland')) return captureOnOrAfter(year, month, 2026, 1);
+        if (regionIncludes(region, 'england')) return captureOnOrAfter(year, month, 2026, 8);
+        return false;
+    }
+    for (const rule of SMALLCAM_COUNTRY_FROM) {
+        if (rule.codes.includes(code) && captureOnOrAfter(year, month, rule.from[0], rule.from[1])) return true;
+    }
+    return false;
+}
+
 function parseMeta(data) {
     const tags=[]
 
@@ -67,11 +117,10 @@ function parseMeta(data) {
     }
     const generation = String(data[1][0][4]).includes('Google')?getGeneration(worldsize[0], country, lat, date):'ari';
     let camera;
-    if (generation=='Gen4'){
-        if(['IN','PR', 'CY', 'MK', 'XK', 'ME', 'AL', 'IM', 'GI'].includes(country))camera='smallcam'
-        else if (['NA', 'PA' , 'OM', 'QA', 'EC', 'IS', 'FO', 'CR', 'SN', 'NG'].includes(country))camera='gen4trekker'
-    }
-    else camera = generation;
+    if (generation == 'Gen4') {
+        if (isSmallcamGen4(country, region, year, month)) camera = 'smallcam';
+        else if (['NA', 'PA', 'OM', 'QA', 'EC', 'IS', 'FO', 'CR', 'SN', 'NG', 'KE'].includes(country)) camera = 'gen4trekker';
+    } else camera = generation;
     let isNewRoad= !history ? 'newroad' : false
     const tagEntries = [
         ["formattedDate", formattedDate],
@@ -125,6 +174,42 @@ function parseMeta(data) {
     }
 }
 
+function rebuildLocationTags(location) {
+    if (!location) return location;
+    const year = location.year;
+    const month = location.month;
+    const date = new Date(year, month - 1);
+    const formattedDate = date.toLocaleString('default', { month: 'short', year: 'numeric' });
+    let isNewRoad = location.history ? false : 'newroad';
+    const tagEntries = [
+        ['formattedDate', formattedDate],
+        ['yearMonth', `${year}-${month}`],
+        ['yearMonthShort', `${String(year).slice(2, 4)}-${month}`],
+        ['year', year],
+        ['monthShort', months[month - 1]],
+        ['monthFull', full_months[month - 1]],
+        ['country', location.country],
+        ['region', location.region],
+        ['locality', location.locality],
+        ['road', location.road],
+        ['generation', location.generation],
+        ['camera', location.camera],
+        ['altitude', location.altitude ? location.altitude.toFixed(2) + 'm' : null],
+        ['isNewRoad', isNewRoad],
+    ];
+    const tagFields = [];
+    const tagKeys = [];
+    for (const [key, value] of tagEntries) {
+        if (value) {
+            tagFields.push(value);
+            tagKeys.push(key);
+        }
+    }
+    location.tagFields = tagFields;
+    location.tagKeys = tagKeys;
+    return location;
+}
+
 function getGeneration(height, country, lat, date, format) {
     if (height === 8192) return format ? 4 : 'Gen4';
     else if (height === 6656) {
@@ -148,8 +233,8 @@ function getGeneration(height, country, lat, date, format) {
 function getGenerationIcon(gen){
     switch(gen){
         case 'Gen4':
-            if(['IN','PR', 'CY', 'MK', 'XK', 'ME', 'AL', 'IM', 'GI'].includes(LOCATION.country)) return 'https://cdn.discordapp.com/emojis/1191152665154039928.webp?size=100';
-            else if (['NA', 'PA' , 'OM', 'QA', 'EC', 'IS', 'FO', 'CR', 'SN', 'NG'].includes(LOCATION.country)) return 'https://cdn.discordapp.com/emojis/1245723839380455545.webp?size=100';
+            if (LOCATION.camera === 'smallcam') return 'https://cdn.discordapp.com/emojis/1191152665154039928.webp?size=100';
+            if (['NA', 'PA', 'OM', 'QA', 'EC', 'IS', 'FO', 'CR', 'SN', 'NG'].includes(LOCATION.country)) return 'https://cdn.discordapp.com/emojis/1245723839380455545.webp?size=100';
             return 'https://cdn.discordapp.com/emojis/776224006256197632.webp?size=100';
         case 'BadCam':
             return 'https://cdn.discordapp.com/emojis/1143737630178160660.webp?size=100'
@@ -164,77 +249,119 @@ function getGenerationIcon(gen){
 
 async function getLOCATION(result){
     if(!result || !result.panoId) return;
-    const metaData = await fetchGooglePanorama('GetMetadata', result.panoId);
-    if(metaData && metaData[1]?.[0]?.length == 22 || metaData[1]?.[0]?.length == 20) {
+    const panoId = result.panoId;
+    let frontend = panoMapsFrontend(panoId);
+    panoType = frontend;
+    let metaData = await fetchGooglePanorama('GetMetadata', panoId, null, null, frontend);
+    if (!panoMetadataLooksValid(metaData, panoId)) {
+        const alt = frontend === 10 ? 2 : 10;
+        const retry = await fetchGooglePanorama('GetMetadata', panoId, null, null, alt);
+        if (panoMetadataLooksValid(retry, panoId)) {
+            metaData = retry;
+            frontend = alt;
+            panoType = alt;
+        }
+    }
+    if (panoMetadataLooksValid(metaData, panoId)) {
         LOCATION = parseMeta(metaData);
+        LOCATION.type = frontend;
+        await fillOsmAddressIfNeeded(LOCATION);
+        rebuildLocationTags(LOCATION);
         const panel = document.getElementById('svt-settings');
         if (panel) syncSettingsSnailImage(panel);
         return metaData;
     }
 }
 
-async function fetchGooglePanorama(mode, key, range, radius) {
-    if (metadataCache.has(key)) {
-        return metadataCache.get(key);
+const MAPS_JS_RPC_HEADERS = {
+    accept: 'application/json',
+    'content-type': 'application/json+protobuf',
+    'x-user-agent': 'grpc-web-javascript/0.1',
+    'x-client-data': 'CKmdygEIlKHLAQiFoM0BCOXHlDAYvanKARicwc8B',
+};
+
+function mapsJsInternalServiceUrl(mode) {
+    return 'https://maps.googleapis.com/$rpc/google.internal.maps.mapsjs.v1.MapsJsInternalService/' + mode;
+}
+
+function isGetMetadataFrontendEntry(entry) {
+    return Array.isArray(entry) && entry.length === 2 && typeof entry[0] === 'number' && typeof entry[1] === 'string';
+}
+
+function getMetadataPanoField(key, uniformFrontend) {
+    if (Array.isArray(key)) {
+        return key.map((entry) => {
+            if (isGetMetadataFrontendEntry(entry)) return [[entry[0], entry[1]]];
+            const type = uniformFrontend != null ? uniformFrontend : panoType;
+            return [[type, String(entry)]];
+        });
+    }
+    const type = uniformFrontend != null ? uniformFrontend : panoType;
+    return [[[type, String(key)]]];
+}
+
+function metadataCacheKey(mode, key, uniformFrontend) {
+    if (!mode.startsWith('G')) return key;
+    if (typeof key === 'string') return 'G:' + key;
+    if (!Array.isArray(key)) return key;
+    const parts = key.map((entry) => {
+        if (isGetMetadataFrontendEntry(entry)) return entry[0] + ':' + entry[1];
+        const type = uniformFrontend != null ? uniformFrontend : panoType;
+        return type + ':' + String(entry);
+    });
+    parts.sort();
+    return 'G:' + parts.join('|');
+}
+
+async function postMapsJsInternal(mode, payload) {
+    return fetch(mapsJsInternalServiceUrl(mode), {
+        method: 'POST',
+        headers: MAPS_JS_RPC_HEADERS,
+        body: payload,
+        mode: 'cors',
+        credentials: 'omit',
+    });
+}
+
+async function fetchGooglePanorama(mode, key, range, radius, uniformFrontend) {
+    const cacheKey = mode.startsWith('G') ? metadataCacheKey(mode, key, uniformFrontend) : key;
+    if (metadataCache.has(cacheKey)) {
+        return metadataCache.get(cacheKey);
     }
     try {
-        const url = `https://maps.googleapis.com/$rpc/google.internal.maps.mapsjs.v1.MapsJsInternalService/${mode}`;
-        let payload = createPayload(mode, key,range, radius);
-
-        const response = await fetch(url, {
-            method: "POST",
-            headers: {
-                "accept": "application/json",
-                "content-type": "application/json+protobuf",
-                "x-user-agent": "grpc-web-javascript/0.1",
-                "x-client-data": "CKmdygEIlKHLAQiFoM0BCOXHlDAYvanKARicwc8B",
-            },
-            body: payload,
-            mode: "cors",
-            credentials: "omit"
-        });
-
+        const payload = createPayload(mode, key, range, radius, uniformFrontend);
+        const response = await postMapsJsInternal(mode, payload);
         if (!response.ok) {
             console.error(`HTTP error! status: ${response.status}`);
-            return response
-        } else {
-            const data = await response.json();
-            if (mode === 'GetMetadata') {
-                metadataCache.set(key, data);
-            }
-            return data;
+            return response;
         }
+        const data = await response.json();
+        if (mode.startsWith('G')) {
+            metadataCache.set(cacheKey, data);
+        }
+        return data;
     } catch (error) {
         console.error(`Error fetching google panorama: ${error.message}`);
     }
 }
 
-function fetchGooglePanoramaSync(mode, key, range, radius) {
+function fetchGooglePanoramaSync(mode, key, range, radius, uniformFrontend) {
     try {
-        const url =`https://maps.googleapis.com/$rpc/google.internal.maps.mapsjs.v1.MapsJsInternalService/${mode}`;
-
-        const payload = createPayload(mode, key, range, radius);
-
+        const payload = createPayload(mode, key, range, radius, uniformFrontend);
         const xhr = new XMLHttpRequest();
-
-        xhr.open("POST", url, false);
-
-        xhr.setRequestHeader("accept", "application/json");
-        xhr.setRequestHeader("content-type", "application/json+protobuf");
-        xhr.setRequestHeader("x-user-agent", "grpc-web-javascript/0.1");
-        xhr.setRequestHeader("x-client-data", "CKmdygEIlKHLAQiFoM0BCOXHlDAYvanKARicwc8B");
-
+        xhr.open('POST', mapsJsInternalServiceUrl(mode), false);
+        xhr.setRequestHeader('accept', MAPS_JS_RPC_HEADERS.accept);
+        xhr.setRequestHeader('content-type', MAPS_JS_RPC_HEADERS['content-type']);
+        xhr.setRequestHeader('x-user-agent', MAPS_JS_RPC_HEADERS['x-user-agent']);
+        xhr.setRequestHeader('x-client-data', MAPS_JS_RPC_HEADERS['x-client-data']);
         xhr.send(payload);
-
         if (xhr.status !== 200) {
-            console.error("HTTP error! status:", xhr.status);
+            console.error('HTTP error! status:', xhr.status);
             return null;
         }
-
         return xhr.responseText;
-
     } catch (error) {
-        console.error("Error fetching google panorama:", error);
+        console.error('Error fetching google panorama:', error);
         return null;
     }
 }
@@ -242,42 +369,23 @@ function fetchGooglePanoramaSync(mode, key, range, radius) {
 async function fetchPanoramaMetadataBatch(panoIds, frontend) {
     const ids = (panoIds || []).filter(Boolean);
     if (!ids.length) return [];
-    const url = 'https://maps.googleapis.com/$rpc/google.internal.maps.mapsjs.v1.MapsJsInternalService/GetMetadata';
-    const payload = JSON.stringify([
-        ['apiv3', null, null, null, 'US', null, null, null, null, null, [[0]]],
-        ['en', 'US'],
-        ids.map((id) => [[frontend || (typeof historyPanoFrontend === 'function' ? historyPanoFrontend(id) : 2), id]]),
-        [[1, 2, 3, 4, 8, 6]],
-    ]);
-    const response = await fetch(url, {
-        method: 'POST',
-        headers: {
-            'accept': 'application/json',
-            'content-type': 'application/json+protobuf',
-            'x-user-agent': 'grpc-web-javascript/0.1',
-            'x-client-data': 'CKmdygEIlKHLAQiFoM0BCOXHlDAYvanKARicwc8B',
-        },
-        body: payload,
-        mode: 'cors',
-        credentials: 'omit',
-    });
-    if (!response.ok) return [];
-    const data = await response.json();
-    return Array.isArray(data?.[1]) ? data[1] : [];
+    const key = frontend != null
+        ? ids
+        : ids.map((id) => [typeof historyPanoFrontend === 'function' ? historyPanoFrontend(id) : 2, id]);
+    const data = await fetchGooglePanorama('GetMetadata', key, null, null, frontend);
+    if (!data || !Array.isArray(data[1])) return [];
+    return data[1];
 }
 
-function createPayload(mode,key,range,radius) {
+function createPayload(mode, key, range, radius, uniformFrontend) {
     var payload;
     if (mode.startsWith('G')) {
-        const panoField = Array.isArray(key)
-        ? key.map(id => [[panoType, id]])
-        : [[[panoType, key]]];
-
+        const panoField = getMetadataPanoField(key, uniformFrontend);
         payload = [
-            ["apiv3", null, null, null, "US", null, null, null, null, null, [[0]]],
-            ["en", "US"],
+            ['apiv3', null, null, null, 'US', null, null, null, null, null, [[0]]],
+            ['en', 'US'],
             panoField,
-            [[1, 2, 3, 4, 8, 6]]
+            [[1, 2, 3, 4, 8, 6]],
         ];
     }
     else {

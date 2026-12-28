@@ -298,8 +298,11 @@ return colors;
 const filter = CFG.filter || 'all';
 const hideOfficial = filter === 'unofficial' || filter === 'off';
 const hideUnofficial = filter === 'official' || filter === 'off';
+const styleOn = CFG.enabled !== false;
+if (!styleOn && !hideOfficial && !hideUnofficial) return buf;
 const sameHex = (value, hex) => String(value || '').toLowerCase() === hex;
-const nativeLook = CFG.preset === 'Default'
+const nativeLook = !styleOn || (
+  CFG.preset === 'Default'
   && sameHex(CFG.officialCore, '#129eaf')
   && sameHex(CFG.officialHalo, '#a1e4f2')
   && sameHex(CFG.unofficialCore, '#129eaf')
@@ -308,9 +311,10 @@ const nativeLook = CFG.preset === 'Default'
   && sameHex(CFG.photosphereRing, '#129eaf')
   && sameHex(CFG.photosphereFill, '#12b5cb')
   && sameHex(CFG.areaColor, '#549fb8')
-  && !CFG.blobbyLowZoom;
+  && !CFG.blobbyLowZoom
+);
 if (nativeLook && !hideOfficial && !hideUnofficial) return buf;
-const recolor = !nativeLook;
+const recolor = styleOn && !nativeLook;
 
 const offCore = hexToRgb24(CFG.officialCore, 0x129eaf);
 const offHalo = hexToRgb24(CFG.officialHalo, 0xa1e4f2);
@@ -926,8 +930,13 @@ function installStereoRoadLabelHook() {
 }
 
 function coverageStyleNeedsHook(styleCfg) {
-    // Always wrap map workers so a later unofficial/official/all switch can rewrite svv cc.
-    return true;
+    const cfg = styleCfg || getCoverageStyleConfig();
+    const filterActive = cfg.filter && cfg.filter !== 'all';
+    if (typeof coreServiceOn === 'function') {
+        if (coreServiceOn('CORE_COVERAGE_STYLE')) return true;
+        return coreServiceOn('CORE_COVERAGE_FILTER') && filterActive;
+    }
+    return cfg.enabled !== false || filterActive;
 }
 
 function installCoverageStyleWorkerHook() {

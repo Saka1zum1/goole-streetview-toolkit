@@ -38,29 +38,40 @@ async function getShortUrl(record) {
     }, (error) => Promise.reject('Request error: ' + error));
 }
 
-async function getCountryName(code) {
+let countryNameDisplay;
+let countryListByCode;
+let countryListLoad;
+
+function countryNameFromIntl(code) {
     try {
-        const res = await gmRequest({ url: "https://cdn.jsdelivr.net/gh/umpirsky/country-list/data/en_US/country.json" });
-        const data = window.JSON.parse(res.responseText);
-        return data[code.toUpperCase()] || "Unknown";
+        if (typeof Intl === 'undefined' || typeof Intl.DisplayNames !== 'function') return '';
+        if (!countryNameDisplay) countryNameDisplay = new Intl.DisplayNames(['en'], { type: 'region' });
+        const key = String(code || '').toUpperCase();
+        if (!key) return '';
+        const name = countryNameDisplay.of(key);
+        if (!name || name === key) return '';
+        return name;
     } catch (e) {
-        return "Unknown";
+        return '';
     }
 }
 
-async function getAddressFromOSM(lat, lng) {
+async function getCountryName(code) {
+    const key = String(code || '').toUpperCase();
+    if (!key) return 'Unknown';
+    const intl = countryNameFromIntl(key);
+    if (intl) return intl;
     try {
-        const url = `https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}&accept-language=en`;
-        const response = await fetch(url);
-
-        if (!response.ok) throw new Error(`HTTP error! Status: ${response.status}`);
-
-        const data = await response.json();
-
-        return data.address;
-    } catch (error) {
-        console.error("Error fetching address from OSM:", error);
-        return "Unknown";
+        if (!countryListByCode) {
+            if (!countryListLoad) {
+                countryListLoad = gmRequest({ url: 'https://cdn.jsdelivr.net/gh/umpirsky/country-list/data/en_US/country.json' })
+                    .then((res) => window.JSON.parse(res.responseText));
+            }
+            countryListByCode = await countryListLoad;
+        }
+        return countryListByCode[key] || 'Unknown';
+    } catch (e) {
+        return 'Unknown';
     }
 }
 
@@ -211,7 +222,7 @@ async function generateUpdateReportText() {
             ...activeTypes,
             !LOCATION.history ? ':newroad:' : '',
             genupdate || '',
-            (LOCATION.generation=='Gen4' && (['IN','PR', 'CY', 'MK', 'XK', 'ME', 'AL', 'IM', 'GI'].includes(LOCATION.country)))? ':smallcam:': '',
+            LOCATION.camera === 'smallcam' ? ':smallcam:' : '',
             `${full_months[LOCATION.month - 1]} ${LOCATION.year}`,
             `${position_word} ${LOCATION.locality || LOCATION.road || ''}${(LOCATION.locality || LOCATION.road) ? ', ' : ''}${LOCATION.region}, ${fetchedCountryName}`,
             currentLink || `https://www.google.com/maps/@?api=1&map_action=pano&pano=${LOCATION.panoId}`

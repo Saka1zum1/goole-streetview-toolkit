@@ -18,8 +18,8 @@ function historyPaneHtml() {
                 <button type="button" data-hist-tab="bookmark">Bookmark</button>
             </div>
             <label class="svt-hist-search">${svtIcon('search')}<input id="svt-hist-query" type="search" placeholder="Filter by address"></label>
+            <div class="svt-hist-selection"><span class="svt-hist-count" id="svt-hist-count">0 selected</span></div>
             <div class="svt-hist-toolbar">
-                <span class="svt-hist-count" id="svt-hist-count">0 selected</span>
                 <button type="button" data-hist-act="all">Select all</button>
                 <button type="button" data-hist-act="invert">Invert</button>
                 <select id="svt-hist-period">
@@ -129,7 +129,9 @@ function bindHistoryThumb(img) {
     img.dataset.bound = '1';
     img.addEventListener('error', () => {
         const fallback = img.dataset.fallback;
+        const alt = img.dataset.altthumb;
         if (fallback && img.src !== fallback) img.src = fallback;
+        else if (alt && img.src !== alt) img.src = alt;
         else img.remove();
     });
 }
@@ -272,6 +274,7 @@ function refreshHistoryMetaUi() {
         if (img) {
             img.dataset.src = historyThumbUrl(rec);
             img.dataset.fallback = historyThumbUrl(rec, true);
+            img.dataset.altthumb = historyThumbPixelFallback(rec);
         }
     });
 }
@@ -311,8 +314,11 @@ function historyRowHtml(rec, kind, selected) {
            <button type="button" data-hist-row="download" title="Download panorama">${svtIcon('download')}</button>
            <button type="button" data-hist-row="bookmark" class="svt-hist-star${starOn}" title="Bookmark">${svtIcon('star')}</button>
            <button type="button" data-hist-row="delete" title="Delete">${svtIcon('trash')}</button>`;
+    const thumb = historyThumbUrl(rec);
+    const thumbFb = historyThumbUrl(rec, true);
+    const thumbAlt = historyThumbPixelFallback(rec);
     return `<article class="svt-hist-row${selected ? ' is-selected' : ''}" data-id="${rec.id}">
-        <img class="svt-hist-thumb" alt="" data-src="${historyThumbUrl(rec)}" data-fallback="${historyThumbUrl(rec, true)}" decoding="async">
+        <img class="svt-hist-thumb" alt="" data-src="${thumb}" data-fallback="${thumbFb}" data-altthumb="${thumbAlt || ''}" decoding="async">
         <div class="svt-hist-meta">
             <strong title="${address.replace(/"/g, '&quot;')}">${address}</strong>
             <span>${time}</span>
@@ -363,12 +369,13 @@ async function downloadHistoryRecords(records) {
 function showHistoryUploadPanel(records) {
     return new Promise(async (resolve) => {
         if (CONFIG.MAP_MAKING_API_KEY === 'PASTE_YOUR_KEY_HERE') {
-            showToast('API key required');
+            await promptMmaApiKeyDialog();
             resolve(false);
             return;
         }
         await ensureHistoryMeta(records.map((rec) => rec.id));
         records = records.map((rec) => getHistoryRecord(rec.id) || rec);
+        const addressLines = records.map((rec) => historyAddress(rec)).filter((line, index, list) => line && list.indexOf(line) === index);
         if (!MAP_LIST) {
             try { MAP_LIST = await getMaps(); } catch (e) { MAP_LIST = null; }
         }
@@ -387,6 +394,7 @@ function showHistoryUploadPanel(records) {
             <div class="svt-hist-upload-shell" role="dialog" aria-modal="true">
                 <header><strong>Upload to Map Making</strong><button type="button" data-hist-upload-close>×</button></header>
                 <label>Map<select id="svt-hist-map">${maps.map((m) => `<option value="${m.id}" ${String(m.id) === String(previousMapId) ? 'selected' : ''}>${m.name}</option>`).join('')}</select></label>
+                ${addressLines.length ? `<div class="svt-hist-upload-addrs">${addressLines.map((line) => `<span>${String(line).replace(/</g, '&lt;')}</span>`).join('')}</div>` : ''}
                 <div class="svt-hist-tags">${tags.length ? tags.map((tag) => `<button type="button" class="is-on" data-tag="${tag}">${tag}</button>`).join('') : '<span>No previous tags</span>'}</div>
                 <footer>
                     <button type="button" class="ghost" data-hist-upload-close>Cancel</button>
