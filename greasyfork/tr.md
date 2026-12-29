@@ -1,56 +1,41 @@
 <div style="text-align:center"><img src="https://s3.bmp.ovh/2026/12/27/ptcP6iJv.jpg" style="max-width:800px;width:100%"></div>
 # Google Street View Toolkit
 
-Google Street View Toolkit, Google Street View panoramalarını keşfetmek ve kullanmak için pratik araçlar ekler.
+Google Street View Toolkit, Google Street View için pratik geliştirmeler sağlar.
 
-## Ayarlar önizlemesi (GitHub Pages)
+## Ayarlar paneli önizlemesi (GitHub Pages)
 
-Scripti tarayıcıda deneyin (Google Maps gerekmez):
+Betik’i tarayıcıda deneyin (Google Haritalar’ı açmanız gerekmez):
 
 - [https://saka1zum1.github.io/goole-streetview-toolkit/](https://saka1zum1.github.io/goole-streetview-toolkit/)
 
 ## Ana özellikler
 
-- Kesin çekim zamanı ve diğer panorama bilgileri.
-- Geçerli panoramayı birden fazla kalitede indirme.
-- Geçerli konumu Map Making App’e aktarma.
-- Kısa Google Haritalar bağlantısı kopyalama.
-- Güncelleme raporu metni ve yakındaki güncelleme raporları.
-- Street View tarihlerini üst üste veya bölünmüş görünümde karşılaştırma.
-- Street View kapsama renkleri ve filtreleri.
-- Pegman görünümleri ve kapsama gösterimi.
-- Ek minimap yakınlaştırma ve mesafe ölçümü.
-- Temiz ekran görüntüleri ve nişangâh.
-- **History**: görülen panoramaları otomatik kaydetme, yer imleri, arama, toplu kopyalama/indirme/yükleme, ayarlarda küçük resimler.
-- Tek seferde bir meta veri alanı (**Data** ayarları; **R** kısayolu).
-- **Core**: ağır arka plan hizmetlerini kapatma (kapsama kancaları, otomatik geçmiş, gerçek zamanlı kesin saat, minimap ekstraları, karşılaştırma, MMA ön yükleme vb.).
-- Ayarlar gezintisi: **Chronograph**, **Measure**, **Data**, **Animation**, **Street View overlay**, **Map overlay**, **Core**, **History**, **Integration**, **Keybinds**, **About** (topluluk araç kartları).
+- Panoramanın tam çekim zamanını ve diğer bilgilerini gösterir.
+- Geçerli konumdaki panoramayı çeşitli görüntü kalitelerinde indirir.
+- Geçerli konumu Map Making App’e aktarır.
+- Kısa bir Google Haritalar bağlantısını ve istediğiniz Street View üst veri alanını kopyalar.
+- Street View güncelleme raporu oluşturur.
+- Farklı kapsama tarihlerine ait Street View görüntülerini üst üste bindirme veya bölünmüş ekran kipinde karşılaştırır.
+- Street View kapsama katmanının stilini özelleştirir.
+- Daha fazla Pegman görünümü açar.
+- Minik harita için daha fazla yakınlaştırma düzeyi açar ve mesafe ölçüm aracını ekler.
+- Google Haritalar ve Street View arayüzünü ve tüm kontrolleri gizler.
+- Street View gezinme geçmişini otomatik kaydeder; arama ve favorilere ekleme, kopyalama, indirme, MMA’ya toplu aktarma işlemlerini destekler.
 
 ## Kullanım
 
-Google Haritalar’ı açın ve Street View’a girin. Toolkit denetimleri arayüzün yanında görünür.
+Google Haritalar’ı açın ve Street View’a girin; araç takımı kontrolleri Street View arayüzünün yanında görünür.
 
-- Takvim ve indirme düğmeleri — bilgi ve indirme.
-- Map Making App — konumu kaydetme.
-- Not/rapor — güncelleme metni.
-- Kapsama denetimleri — filtre ve görünüm.
-- Ayarlar → **History** — Seen/Bookmark ve depolama sınırları.
-- Ayarlar → **Data** — **R** ile kopyalanan alan.
-- Ayarlar → **Core** — ağır hizmetler.
-- **Save configuration** onay animasyonu gösterir ve paneli açık bırakır.
+- Tam çekim zamanını ve diğer Street View bilgilerini görmek için **Takvim** düğmesini tıklayın.
+- Geçerli konumdaki panoramayı indirmek için **İndir** düğmesini tıklayın.
+- Geçerli konumu [**Map Making app**](https://map-making.app) uygulamasına yüklemek için **Yükle** düğmesini tıklayın.
+- Google Street View güncelleme raporu oluşturmak için **Yaz** düğmesini tıklayın veya **V** tuşuna basın.
+- Ayarlar panelinin **Veri** bölümünden **R** ile kopyalanacak üst veri alanlarını seçin.
+- Ayarlar panelinin **Çekirdek** bölümünden temel hizmetleri açıp kapatın.
 
-## Klavye kısayolları
+## Varsayılan klavye kısayolları
 
-Ayarlardan değiştirilebilir. Varsayılanlar:
+Ayarlar’dan değiştirilebilir. Varsayılanlar: **Tab** ayarlar panelini açar/kapatır, **M** MMA’ya aktarır, **T** tam çekim zamanını alır, **C** kısa bağlantıyı kopyalar, **R** üst veri alanlarını kopyalar, **V** güncelleme raporu alır, **X** nişangahı değiştirir, **H** Google arayüzünü gizler ve **Shift+Z** son MMA haritasına aktarır.
 
-- **Tab**: ayar panelini aç/kapat.
-- **M**: Save to Map Making.
-- **T**: kesin çekim zamanı.
-- **C**: kısa bağlantı.
-- **R**: seçilen meta veri alanı (koordinatlar, panorama kimliği, adres, tarih vb.).
-- **V**: güncelleme raporu.
-- **X**: nişangâh.
-- **H**: temiz ekran görüntüsü.
-- **Shift + Z**: önceki Map Making App haritasına aktar.
-
-**Not:** Street View kapsamasının kullanılabilirliği Google Haritalar’a ve yüklü konuma bağlıdır.
+**Not:** Street View kapsama alanlarının kullanılabilirliği Google Haritalar’a ve o anda yüklenen konuma bağlıdır.

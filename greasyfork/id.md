@@ -1,56 +1,41 @@
 <div style="text-align:center"><img src="https://s3.bmp.ovh/2026/12/27/ptcP6iJv.jpg" style="max-width:800px;width:100%"></div>
 # Google Street View Toolkit
 
-Google Street View Toolkit menambahkan alat praktis untuk menjelajahi dan bekerja dengan panorama Street View.
+Google Street View Toolkit menyediakan peningkatan praktis untuk Google Street View.
 
-## Pratinjau pengaturan (GitHub Pages)
+## Pratinjau panel pengaturan (GitHub Pages)
 
-Coba skrip di browser (tanpa Google Maps):
+Coba skrip di browser Anda (tanpa perlu membuka Google Maps):
 
 - [https://saka1zum1.github.io/goole-streetview-toolkit/](https://saka1zum1.github.io/goole-streetview-toolkit/)
 
 ## Fitur utama
 
-- Waktu pemotretan yang tepat dan informasi panorama lainnya.
-- Unduh panorama saat ini dalam beberapa tingkat kualitas.
-- Impor lokasi saat ini ke Map Making App.
-- Salin tautan pendek Google Maps.
-- Teks laporan pembaruan dan laporan di sekitar lokasi.
-- Bandingkan tanggal Street View dalam tampilan tumpang tindih atau terbagi.
-- Sesuaikan warna dan filter cakupan Street View.
-- Pilih skin Pegman dan tampilan cakupan.
-- Buka level zoom minimap tambahan dan ukur jarak.
-- Tangkapan layar bersih dan bidik.
-- **History**: catat panorama yang dilihat, bookmark, pencarian, salin/unduh/unggah batch, dan thumbnail di Pengaturan.
-- Salin satu bidang metadata (pilih di **Data**; pintasan **R**).
-- **Core**: matikan layanan latar berat (hook cakupan, riwayat otomatis, waktu tepat real-time, ekstra minimap, bandingkan, prefetch MMA, dll.).
-- Navigasi pengaturan: **Chronograph**, **Measure**, **Data**, **Animation**, **Street View overlay**, **Map overlay**, **Core**, **History**, **Integration**, **Keybinds**, **About** (kartu alat komunitas).
+- Menampilkan waktu pengambilan tepat dan informasi panorama lainnya.
+- Mengunduh panorama lokasi saat ini dalam berbagai kualitas gambar.
+- Mengimpor lokasi saat ini ke Map Making App.
+- Menyalin tautan pendek Google Maps serta kolom metadata Street View apa pun.
+- Membuat laporan pembaruan Street View.
+- Membandingkan Street View pada tanggal cakupan berbeda dalam mode tumpang tindih atau layar terbagi.
+- Menyesuaikan gaya lapisan cakupan Street View.
+- Membuka lebih banyak skin Pegman.
+- Membuka lebih banyak tingkat zoom peta mini dan menambahkan alat pengukur jarak.
+- Menyembunyikan antarmuka Google Maps dan Street View serta semua kontrol.
+- Merekam riwayat penjelajahan Street View secara otomatis, dengan pencarian dan tindakan batch untuk favorit, salin, unduh, serta impor ke MMA.
 
-## Menggunakan toolkit
+## Cara penggunaan
 
-Buka Google Maps dan masuk Street View. Kontrol toolkit muncul di samping antarmuka.
+Buka Google Maps dan masuk ke Street View; kontrol toolkit akan muncul di dekat antarmuka Street View.
 
-- Tombol kalender dan unduh untuk info dan unduhan.
-- Tombol Map Making App untuk menyimpan lokasi.
-- Catatan/laporan untuk teks pembaruan.
-- Kontrol cakupan untuk memfilter atau mengubah tampilan.
-- Pengaturan → **History** untuk daftar Seen/Bookmark dan batas penyimpanan.
-- Pengaturan → **Data** untuk bidang yang disalin **R**.
-- Pengaturan → **Core** untuk layanan berat.
-- **Save configuration** menampilkan animasi konfirmasi dan membiarkan panel tetap terbuka.
+- Klik tombol **Kalender** untuk melihat waktu pengambilan tepat dan informasi Street View lainnya.
+- Klik tombol **Unduh** untuk mengunduh panorama lokasi saat ini.
+- Klik tombol **Unggah** untuk mengunggah lokasi saat ini ke [**Map Making app**](https://map-making.app).
+- Klik tombol **Tulis** atau tekan **V** untuk membuat laporan pembaruan Google Street View.
+- Pilih kolom metadata yang disalin oleh **R** di bagian **Data** panel pengaturan.
+- Aktifkan atau nonaktifkan layanan inti di bagian **Inti** panel pengaturan.
 
-## Pintasan keyboard
+## Pintasan keyboard bawaan
 
-Dapat diubah di Pengaturan. Default:
+Dapat diubah di Pengaturan. Default meliputi: **Tab** membuka atau menutup panel pengaturan, **M** mengimpor ke MMA, **T** mendapatkan waktu pengambilan tepat, **C** menyalin tautan pendek, **R** menyalin kolom metadata, **V** mendapatkan laporan pembaruan, **X** mengubah crosshair, **H** menyembunyikan antarmuka Google, dan **Shift+Z** mengimpor ke peta MMA terakhir.
 
-- **Tab**: buka/tutup panel pengaturan.
-- **M**: buka Save to Map Making.
-- **T**: waktu pemotretan yang tepat.
-- **C**: salin tautan pendek.
-- **R**: bidang metadata terpilih (koordinat, ID panorama, alamat, tanggal, dll.).
-- **V**: buat laporan pembaruan.
-- **X**: bidik.
-- **H**: tangkapan layar bersih.
-- **Shift + Z**: impor lokasi ke peta Map Making App sebelumnya.
-
-**Catatan:** Ketersediaan cakupan Street View bergantung pada Google Maps dan lokasi yang dimuat.
+**Catatan:** Ketersediaan cakupan Street View bergantung pada Google Maps dan lokasi yang sedang dimuat.

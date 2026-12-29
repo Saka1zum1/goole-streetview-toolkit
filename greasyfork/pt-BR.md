@@ -1,56 +1,41 @@
 <div style="text-align:center"><img src="https://s3.bmp.ovh/2026/12/27/ptcP6iJv.jpg" style="max-width:800px;width:100%"></div>
 # Google Street View Toolkit
 
-O Google Street View Toolkit adiciona ferramentas práticas para explorar e trabalhar com panoramas do Street View.
+O Google Street View Toolkit oferece melhorias práticas para o Google Street View.
 
-## Prévia das configurações (GitHub Pages)
+## Prévia do painel de configurações (GitHub Pages)
 
-Experimente o script no navegador (sem precisar do Google Maps):
+Experimente o script no navegador (sem precisar abrir o Google Maps):
 
 - [https://saka1zum1.github.io/goole-streetview-toolkit/](https://saka1zum1.github.io/goole-streetview-toolkit/)
 
 ## Principais recursos
 
-- Mostrar a hora exata da captura e outras informações do panorama.
-- Baixar o panorama atual em vários níveis de qualidade.
-- Importar a localização atual para o Map Making App.
-- Copiar um link curto do Google Maps.
-- Criar texto de relatórios de atualização e relatórios nas proximidades.
-- Comparar datas do Street View em visualização sobreposta ou dividida.
-- Personalizar cores e filtros da cobertura do Street View.
-- Escolher skins do Pegman e a exibição da cobertura.
-- Desbloquear níveis extras de zoom no minimapa e medir distâncias.
-- Capturas de tela limpas e alternar a mira.
-- **History**: registrar automaticamente panoramas vistos, favoritos, busca, copiar/baixar/enviar em lote e miniaturas nas configurações.
-- Copiar um campo de metadados por vez (escolha em **Data**; atalho **R**).
-- **Core**: desativar serviços pesados em segundo plano (hooks de cobertura, histórico automático, hora exata em tempo real, extras do minimapa, comparação, prefetch do MMA etc.).
-- Navegação das configurações: **Chronograph**, **Measure**, **Data**, **Animation**, **Street View overlay**, **Map overlay**, **Core**, **History**, **Integration**, **Keybinds**, **About** (cartões de ferramentas da comunidade).
+- Exibe a hora exata da captura e outras informações do panorama.
+- Baixa o panorama do local atual em várias qualidades de imagem.
+- Importa o local atual no Map Making App.
+- Copia um link curto do Google Maps e qualquer campo de metadados do Street View.
+- Gera um relatório de atualizações do Street View.
+- Compara Street View de diferentes datas de cobertura no modo sobreposto ou tela dividida.
+- Personaliza o estilo da camada de cobertura do Street View.
+- Desbloqueia mais skins do Pegman.
+- Desbloqueia mais níveis de zoom do minimapa e adiciona uma ferramenta de medição de distância.
+- Oculta a interface do Google Maps e do Street View e todos os controles.
+- Registra automaticamente o histórico de navegação do Street View, com pesquisa e ações em lote para favoritos, copiar, baixar e importar para o MMA.
 
 ## Como usar
 
-Abra o Google Maps e entre no Street View. Os controles do toolkit aparecem ao lado da interface.
+Abra o Google Maps e entre no Street View; os controles do toolkit aparecerão perto da interface do Street View.
 
-- Botões de calendário e download para informações e arquivos.
-- Botão Map Making App para salvar a localização.
-- Nota/relatório para gerar texto de atualização.
-- Controles de cobertura para filtrar ou alterar a exibição.
-- Configurações → **History** para listas Seen/Bookmark e limites de armazenamento.
-- Configurações → **Data** para o campo copiado por **R**.
-- Configurações → **Core** para serviços pesados.
-- **Save configuration** exibe uma animação de confirmação e mantém o painel aberto.
+- Clique no botão **Calendário** para ver a hora exata da captura e outras informações.
+- Clique em **Baixar** para baixar o panorama do local atual.
+- Clique em **Enviar** para enviar o local atual ao [**Map Making app**](https://map-making.app).
+- Clique em **Escrever** ou pressione **V** para gerar um relatório de atualizações do Google Street View.
+- Selecione os campos de metadados copiados com **R** na seção **Dados** do painel de configurações.
+- Ative ou desative os serviços principais na seção **Núcleo** do painel.
 
-## Atalhos de teclado
+## Atalhos de teclado padrão
 
-Podem ser alterados nas configurações. Padrão:
+Podem ser alterados nas configurações. Os padrões incluem: **Tab** abre/fecha o painel, **M** importa para o MMA, **T** obtém a hora exata da captura, **C** copia o link curto, **R** copia campos de metadados, **V** obtém o relatório de atualizações, **X** alterna a mira, **H** oculta a interface do Google e **Shift+Z** importa para o último mapa MMA.
 
-- **Tab**: abrir ou fechar o painel de configurações.
-- **M**: abrir Save to Map Making.
-- **T**: obter a hora exata da captura.
-- **C**: copiar o link curto.
-- **R**: copiar o campo de metadados selecionado (coordenadas, ID do panorama, endereço, data etc.).
-- **V**: gerar relatório de atualização.
-- **X**: alternar a mira.
-- **H**: captura de tela limpa.
-- **Shift + Z**: importar a localização para o mapa anterior do Map Making App.
-
-**Observação:** a disponibilidade da cobertura do Street View depende do Google Maps e do local carregado.
+**Observação:** A disponibilidade da cobertura do Street View depende do Google Maps e da localização atualmente carregada.

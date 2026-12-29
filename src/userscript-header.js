@@ -16,8 +16,8 @@
 // @name:ar      مجموعة أدوات Google Street View | تنزيل البانوراما
 // @name:pt-BR    Google Street View Toolkit | Baixador de panoramas
 // @description        find exact time | download panorama | history & bookmarks | metadata copy | MMA import | unlock minimap zoom
-// @description:zh-CN  精确拍摄时间 | 全景下载 | 浏览历史与书签 | 复制元数据字段 | 导入 Map Making App | 解锁小地图缩放限制
-// @description:zh-TW  精確拍攝時間 | 全景下載 | 瀏覽紀錄與書籤 | 複製中繼資料欄位 | 匯入 Map Making App | 解鎖小地圖縮放限制
+// @description:zh-CN  精确拍摄时间 | 全景下载 | 浏览历史与收藏 | 复制元数据字段 | 导入 Map Making App | 解锁小地图缩放限制
+// @description:zh-TW  精確拍攝時間 | 全景下載 | 瀏覽紀錄與收藏 | 複製中繼資料欄位 | 匯入 Map Making App | 解鎖小地圖縮放限制
 // @description:ja     撮影日時 | パノラマ DL | 履歴・ブックマーク | メタデータコピー | MMA インポート
 // @description:fr     Date exacte | Télécharger panoramas | Historique | Copier métadonnées | Import MMA |
 // @description:de     Aufnahmedatum | Panoramen laden | Verlauf & Lesezeichen | Metadaten kopieren | MMA-Import
@@ -32,7 +32,7 @@
 // @description:ar     وقت التصوير | تنزيل البانوراما | السجل | نسخ بيانات وصفية | استيراد MMA
 // @description:pt-BR  Hora exata | Baixar panoramas | Histórico | Copiar metadados | Importar MMA
 // @namespace    https://greasyfork.org/users/1179204
-// @version      3.0.5.2
+// @version      3.0.5.3
 // @author       KaKa
 // @license      MIT
 // @include      *://maps.google.com/*

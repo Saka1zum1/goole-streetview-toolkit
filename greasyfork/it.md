@@ -1,56 +1,41 @@
 <div style="text-align:center"><img src="https://s3.bmp.ovh/2026/12/27/ptcP6iJv.jpg" style="max-width:800px;width:100%"></div>
 # Google Street View Toolkit
 
-Google Street View Toolkit aggiunge strumenti pratici per esplorare e lavorare con i panorami di Street View.
+Google Street View Toolkit offre miglioramenti pratici per Google Street View.
 
-## Anteprima impostazioni (GitHub Pages)
+## Anteprima del pannello delle impostazioni (GitHub Pages)
 
-Prova lo script nel browser (senza Google Maps):
+Prova lo script nel browser (senza aprire Google Maps):
 
 - [https://saka1zum1.github.io/goole-streetview-toolkit/](https://saka1zum1.github.io/goole-streetview-toolkit/)
 
 ## Funzioni principali
 
-- Ora esatta dello scatto e altre informazioni sul panorama.
-- Download del panorama corrente a più livelli di qualità.
-- Importazione della posizione corrente in Map Making App.
-- Copia di un link breve di Google Maps.
-- Testo per rapporti di aggiornamento e rapporti nelle vicinanze.
-- Confronto tra date di Street View in vista sovrapposta o divisa.
-- Colori e filtri della copertura Street View.
-- Skin Pegman e personalizzazione della copertura.
-- Zoom aggiuntivo sulla minimappa e misura delle distanze.
-- Screenshot puliti e reticolo.
-- **History**: registrazione automatica dei panorami visti, segnalibri, ricerca, copia/download/upload in batch, miniature nelle impostazioni.
-- Un campo metadati alla volta (scelta in **Data**; scorciatoia **R**).
-- **Core**: disattivare servizi pesanti in background (hook copertura, cronologia automatica, ora esatta in tempo reale, extra minimappa, confronto, prefetch MMA, ecc.).
-- Navigazione impostazioni: **Chronograph**, **Measure**, **Data**, **Animation**, **Street View overlay**, **Map overlay**, **Core**, **History**, **Integration**, **Keybinds**, **About** (schede strumenti della community).
+- Mostra l’orario esatto di acquisizione e altre informazioni sul panorama.
+- Scarica il panorama della posizione corrente in più qualità di immagine.
+- Importa la posizione corrente in Map Making App.
+- Copia un collegamento breve di Google Maps e qualsiasi campo di metadati di Street View.
+- Genera un rapporto sugli aggiornamenti di Street View.
+- Confronta Street View di date di copertura diverse in modalità sovrapposta o schermata divisa.
+- Personalizza lo stile del livello di copertura di Street View.
+- Sblocca altri skin Pegman.
+- Sblocca altri livelli di zoom della minimappa e aggiunge uno strumento di misurazione delle distanze.
+- Nasconde l’interfaccia di Google Maps e Street View e tutti i controlli.
+- Registra automaticamente la cronologia di navigazione di Street View, con ricerca e azioni in blocco per preferiti, copia, download e importazione in MMA.
 
 ## Utilizzo
 
-Apri Google Maps ed entra in Street View. I controlli del toolkit compaiono accanto all’interfaccia.
+Apri Google Maps e entra in Street View; i controlli del toolkit appariranno accanto all’interfaccia di Street View.
 
-- Pulsanti calendario e download per informazioni e file.
-- Map Making App per salvare la posizione.
-- Nota/rapporto per il testo di aggiornamento.
-- Controlli copertura per filtrare o modificare la visualizzazione.
-- Impostazioni → **History** per Seen/Bookmark e limiti di archiviazione.
-- Impostazioni → **Data** per il campo copiato con **R**.
-- Impostazioni → **Core** per servizi pesanti.
-- **Save configuration** mostra un’animazione di conferma e lascia il pannello aperto.
+- Fai clic sul pulsante **Calendario** per vedere l’orario esatto e altre informazioni su Street View.
+- Fai clic su **Scarica** per scaricare il panorama della posizione corrente.
+- Fai clic su **Carica** per caricare la posizione corrente su [**Map Making app**](https://map-making.app).
+- Fai clic su **Scrivi** o premi **V** per generare un rapporto sugli aggiornamenti di Google Street View.
+- Seleziona i campi di metadati copiati con **R** nella sezione **Dati** del pannello delle impostazioni.
+- Abilita o disabilita i servizi principali nella sezione **Base** del pannello.
 
-## Scorciatoie da tastiera
+## Scorciatoie da tastiera predefinite
 
-Modificabili nelle impostazioni. Predefinite:
+Possono essere modificate nelle impostazioni. Le scorciatoie predefinite includono: **Tab** per aprire/chiudere il pannello, **M** per importare in MMA, **T** per ottenere l’orario esatto di acquisizione, **C** per copiare il collegamento breve, **R** per copiare i campi dei metadati, **V** per ottenere un rapporto sugli aggiornamenti, **X** per attivare/disattivare il mirino, **H** per nascondere l’interfaccia Google e **Shift+Z** per importare nell’ultima mappa MMA.
 
-- **Tab**: apri/chiudi pannello impostazioni.
-- **M**: apri Save to Map Making.
-- **T**: ora esatta dello scatto.
-- **C**: link breve.
-- **R**: campo metadati selezionato (coordinate, ID panorama, indirizzo, data, ecc.).
-- **V**: rapporto di aggiornamento.
-- **X**: reticolo.
-- **H**: screenshot pulito.
-- **Shift + Z**: importa nella mappa Map Making App precedente.
-
-**Nota:** la disponibilità della copertura Street View dipende da Google Maps e dalla posizione caricata.
+**Nota:** La disponibilità della copertura Street View dipende da Google Maps e dalla posizione caricata al momento.

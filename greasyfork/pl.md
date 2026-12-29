@@ -1,56 +1,41 @@
 <div style="text-align:center"><img src="https://s3.bmp.ovh/2026/12/27/ptcP6iJv.jpg" style="max-width:800px;width:100%"></div>
 # Google Street View Toolkit
 
-Google Street View Toolkit dodaje praktyczne narzędzia do przeglądania i pracy z panoramami Street View.
+Google Street View Toolkit zapewnia praktyczne rozszerzenia dla Google Street View.
 
-## Podgląd ustawień (GitHub Pages)
+## Podgląd panelu ustawień (GitHub Pages)
 
-Wypróbuj skrypt w przeglądarce (bez Google Maps):
+Wypróbuj skrypt w przeglądarce (bez konieczności otwierania Google Maps):
 
 - [https://saka1zum1.github.io/goole-streetview-toolkit/](https://saka1zum1.github.io/goole-streetview-toolkit/)
 
 ## Główne funkcje
 
-- Dokładny czas wykonania zdjęcia i inne informacje o panoramie.
-- Pobieranie bieżącej panoramy w kilku poziomach jakości.
-- Import bieżącej lokalizacji do Map Making App.
-- Kopiowanie krótkiego linku Google Maps.
-- Tekst raportów aktualizacji i raporty w pobliżu.
-- Porównywanie dat Street View w widoku nakładki lub podziału.
-- Kolory i filtry pokrycia Street View.
-- Skórki Pegman i dostosowanie pokrycia.
-- Dodatkowy zoom minimapy i pomiar odległości.
-- Czyste zrzuty ekranu i przełączanie celownika.
-- **History**: automatyczny zapis obejrzanych panoram, zakładki, wyszukiwanie, kopiowanie/pobieranie/wysyłanie zbiorcze, miniatury w ustawieniach.
-- Jedno pole metadanych na raz (wybór w **Data**; skrót **R**).
-- **Core**: wyłączanie obciążających usług w tle (hooki pokrycia, auto-historia, dokładny czas na żywo, dodatki minimapy, porównanie, prefetch MMA itd.).
-- Nawigacja ustawień: **Chronograph**, **Measure**, **Data**, **Animation**, **Street View overlay**, **Map overlay**, **Core**, **History**, **Integration**, **Keybinds**, **About** (karty narzędzi społeczności).
+- Wyświetlanie dokładnego czasu wykonania i innych informacji o panoramie.
+- Pobieranie panoramy bieżącej lokalizacji w wielu jakościach obrazu.
+- Importowanie bieżącej lokalizacji do Map Making App.
+- Kopiowanie krótkiego linku Google Maps oraz dowolnego pola metadanych Street View.
+- Generowanie raportu aktualizacji Street View.
+- Porównywanie Street View z różnych dat pokrycia w trybie nakładania lub podzielonego ekranu.
+- Dostosowywanie stylu warstwy pokrycia Street View.
+- Odblokowywanie większej liczby skórek Pegman.
+- Odblokowywanie większej liczby poziomów przybliżenia minimapy i dodawanie narzędzia pomiaru odległości.
+- Ukrywanie interfejsu Google Maps i Street View oraz wszystkich elementów sterujących.
+- Automatyczne zapisanie historii przeglądania Street View, z wyszukiwaniem i zbiorczymi akcjami ulubione/kopiuj/pobierz/importuj do MMA.
 
-## Korzystanie z toolkitu
+## Sposób użycia
 
-Otwórz Google Maps i wejdź w Street View. Sterowanie toolkitu pojawi się obok interfejsu.
+Otwórz Google Maps i przejdź do Street View; elementy zestawu narzędzi pojawią się obok interfejsu Street View.
 
-- Kalendarz i pobieranie — informacje i pliki.
-- Map Making App — zapis bieżącej pozycji.
-- Notatka/raport — tekst aktualizacji.
-- Sterowanie pokryciem — filtr i wygląd.
-- Ustawienia → **History** — Seen/Bookmark i limity.
-- Ustawienia → **Data** — pole kopiowane przez **R**.
-- Ustawienia → **Core** — ciężkie usługi w tle.
-- **Save configuration** — animacja potwierdzenia; panel pozostaje otwarty.
+- Kliknij przycisk **Kalendarz**, aby zobaczyć dokładny czas wykonania i inne informacje.
+- Kliknij **Pobierz**, aby pobrać panoramę bieżącej lokalizacji.
+- Kliknij **Prześlij**, aby przesłać bieżącą lokalizację do [**Map Making app**](https://map-making.app).
+- Kliknij **Pisz** lub naciśnij **V**, aby wygenerować raport aktualizacji Google Street View.
+- W sekcji **Dane** panelu ustawień wybierz pola metadanych kopiowane przez **R**.
+- Włącz lub wyłącz usługi podstawowe w sekcji **Rdzeń** panelu.
 
-## Skróty klawiszowe
+## Domyślne skróty klawiszowe
 
-Można zmienić w ustawieniach. Domyślnie:
+Można je zmienić w ustawieniach. Domyślne: **Tab** otwiera/zamyka panel ustawień, **M** importuje do MMA, **T** pobiera dokładny czas wykonania, **C** kopiuje krótki link, **R** kopiuje pola metadanych, **V** pobiera raport aktualizacji, **X** przełącza celownik, **H** ukrywa interfejs Google, **Shift+Z** importuje do ostatniej mapy MMA.
 
-- **Tab**: panel ustawień.
-- **M**: Save to Map Making.
-- **T**: dokładny czas wykonania.
-- **C**: krótki link.
-- **R**: wybrane pole metadanych (współrzędne, ID panoramy, adres, data itd.).
-- **V**: raport aktualizacji.
-- **X**: celownik.
-- **H**: czysty zrzut ekranu.
-- **Shift + Z**: import do poprzedniej mapy Map Making App.
-
-**Uwaga:** dostępność pokrycia Street View zależy od Google Maps i wczytanego miejsca.
+**Uwaga:** Dostępność pokrycia Street View zależy od Google Maps i aktualnie załadowanej lokalizacji.

@@ -1,56 +1,41 @@
 <div style="text-align:center"><img src="https://s3.bmp.ovh/2026/12/27/ptcP6iJv.jpg" style="max-width:800px;width:100%"></div>
 # Google Street View Toolkit
 
-Google Street View Toolkit adds practical tools for exploring and working with Google Street View panoramas.
+Google Street View Toolkit provides practical enhancements for Google Street View.
 
-## Settings preview (GitHub Pages)
+## Settings panel preview (GitHub Pages)
 
-Try the script in your browser (no Google Maps required):
+Try the script in your browser (no need to open Google Maps):
 
 - [https://saka1zum1.github.io/goole-streetview-toolkit/](https://saka1zum1.github.io/goole-streetview-toolkit/)
 
 ## Main features
 
 - Show the exact capture time and other panorama information.
-- Download the current panorama in multiple image-quality levels.
-- Import the current location to Map Making App.
-- Copy a short Google Maps link.
-- Create update-report text and nearby update reports.
-- Compare Street View dates in overlap or split view.
-- Customize Street View coverage colors and filters.
-- Choose Pegman skins and customize coverage display.
-- Unlock additional minimap zoom levels and use minimap distance measurement tools.
-- Take clean screenshots and toggle the crosshair.
-- **History**: automatically record seen panoramas, bookmark favorites, search, batch copy/download/upload, and thumbnails in Settings.
-- Copy one panorama metadata field at a time (choose field in **Data** settings; shortcut **R**).
-- **Core**: turn off heavy background services (coverage hooks, auto history, realtime exact time, minimap extras, compare, MMA prefetch, and more).
-- Settings navigation: **Chronograph**, **Measure**, **Data**, **Animation**, **Street View overlay**, **Map overlay**, **Core**, **History**, **Integration**, **Keybinds**, **About** (with community tool cards).
+- Download the panorama at the current location in multiple image qualities.
+- Import the current location into Map Making App.
+- Copy a short Google Maps link and any Street View metadata field.
+- Generate a Street View update report.
+- Compare Street View imagery from different coverage dates in overlap or split-screen mode.
+- Customize the Street View coverage layer style.
+- Unlock additional Pegman skins.
+- Unlock additional minimap zoom levels and add a minimap distance-measuring tool.
+- Hide the Google Maps and Street View interfaces and all controls.
+- Automatically record Street View browsing history, with search and batch favorite/copy/download/import to MMA support.
 
-## Using the toolkit
+## Usage
 
-Open Google Maps and enter Street View. Toolkit controls appear alongside the Street View interface.
+Open Google Maps and enter Street View; the toolkit controls appear near the Street View interface.
 
-- Use the calendar and download buttons for panorama information and downloads.
-- Use the Map Making App button to save the current location.
-- Use the note/report control to generate update-report text.
-- Use the coverage controls to change or filter displayed Street View coverage.
-- Open Settings → **History** for Seen / Bookmark lists and storage limits.
-- Open Settings → **Data** to pick which metadata field **R** copies.
-- Open Settings → **Core** to enable or disable heavy background services.
-- **Save configuration** plays a confirmation animation and keeps the panel open.
+- Click the **Calendar** button to view the exact capture time and other Street View information.
+- Click the **Download** button to download the panorama at the current location.
+- Click the **Upload** button to upload the current location to [**Map Making app**](https://map-making.app).
+- Click the **Write** button or press **V** to generate a Google Street View update report.
+- Select the metadata fields copied with **R** in the **Data** section of the settings panel.
+- Enable or disable core services in the **Core** section of the settings panel.
 
-## Keyboard shortcuts
+## Default keyboard shortcuts
 
-Shortcuts can be changed in Settings. Default shortcuts include:
-
-- **Tab**: Open or close the settings panel.
-- **M**: Open the Save to Map Making panel.
-- **T**: Get the exact capture time.
-- **C**: Copy the short link.
-- **R**: Copy the selected panorama metadata field (coordinates, pano ID, address, date, etc.).
-- **V**: Generate an update report.
-- **X**: Toggle the crosshair.
-- **H**: Take a clean screenshot.
-- **Shift + Z**: Import the current location to the previous Map Making App map.
+These can be changed in Settings. Defaults include: **Tab** to open or close the settings panel, **M** to import to MMA, **T** to get the exact capture time, **C** to copy the short link, **R** to copy metadata fields, **V** to get an update report, **X** to toggle the crosshair, **H** to hide the Google interface, and **Shift+Z** to import to the last MMA map.
 
 **Note:** Street View coverage availability depends on Google Maps and the currently loaded location.

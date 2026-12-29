@@ -16,8 +16,8 @@
 // @name:ar      مجموعة أدوات Google Street View | تنزيل البانوراما
 // @name:pt-BR    Google Street View Toolkit | Baixador de panoramas
 // @description        find exact time | download panorama | history & bookmarks | metadata copy | MMA import | unlock minimap zoom
-// @description:zh-CN  精确拍摄时间 | 全景下载 | 浏览历史与书签 | 复制元数据字段 | 导入 Map Making App | 解锁小地图缩放限制
-// @description:zh-TW  精確拍攝時間 | 全景下載 | 瀏覽紀錄與書籤 | 複製中繼資料欄位 | 匯入 Map Making App | 解鎖小地圖縮放限制
+// @description:zh-CN  精确拍摄时间 | 全景下载 | 浏览历史与收藏 | 复制元数据字段 | 导入 Map Making App | 解锁小地图缩放限制
+// @description:zh-TW  精確拍攝時間 | 全景下載 | 瀏覽紀錄與收藏 | 複製中繼資料欄位 | 匯入 Map Making App | 解鎖小地圖縮放限制
 // @description:ja     撮影日時 | パノラマ DL | 履歴・ブックマーク | メタデータコピー | MMA インポート
 // @description:fr     Date exacte | Télécharger panoramas | Historique | Copier métadonnées | Import MMA |
 // @description:de     Aufnahmedatum | Panoramen laden | Verlauf & Lesezeichen | Metadaten kopieren | MMA-Import
@@ -32,7 +32,7 @@
 // @description:ar     وقت التصوير | تنزيل البانوراما | السجل | نسخ بيانات وصفية | استيراد MMA
 // @description:pt-BR  Hora exata | Baixar panoramas | Histórico | Copiar metadados | Importar MMA
 // @namespace    https://greasyfork.org/users/1179204
-// @version      3.0.5.2
+// @version      3.0.5.3
 // @author       KaKa
 // @license      MIT
 // @include      *://maps.google.com/*
@@ -1847,9 +1847,9 @@ function showSettingsPopup() {
     bindSettingsFieldReset(root);
     bindSettingsFind(root);
     restoreSettingsPanelSize(root);
+    root.dataset.pegmanPreview = pegmanSelect?.value || CONFIG.PEGMAN_STYLE || 'auto';
     pegmanSelect?.addEventListener('change', () => {
-        root.dataset.pegmanPreview = pegmanSelect.value || 'auto';
-        startSettingsPegman(root);
+        requestPegmanPreviewChange(root, pegmanSelect.value || 'auto');
     });
     const apiInput = root.querySelector('#svt-set-api');
     const apiToggle = root.querySelector('.svt-set-api-toggle');
@@ -2365,12 +2365,243 @@ function stopSettingsPegman(root) {
     root.querySelector('.svt-set-pegman')?.classList.remove('is-dropping');
     document.querySelectorAll('.svt-set-pegman-fly').forEach((node) => node.remove());
     root.__svtPegmanDragMove = null;
+    root.__svtPegmanSwap = null;
     root.__svtPegmanToken = (root.__svtPegmanToken || 0) + 1;
+}
+
+function clearSettingsPegmanTimers(root) {
+    if (root.__svtPegmanTimer) {
+        clearTimeout(root.__svtPegmanTimer);
+        root.__svtPegmanTimer = 0;
+    }
+    if (root.__svtPegmanRaf) {
+        cancelAnimationFrame(root.__svtPegmanRaf);
+        root.__svtPegmanRaf = 0;
+    }
 }
 
 function settingsPegmanSkin(root) {
     const id = root?.dataset?.pegmanPreview || (CONFIG && CONFIG.PEGMAN_STYLE);
-    return !id || id === 'auto' ? 'default' : id;
+    return settingsPegmanPreviewId(id);
+}
+
+function settingsPegmanPreviewId(preview) {
+    const id = preview == null || preview === '' ? 'auto' : String(preview);
+    return id === 'auto' ? 'default' : id;
+}
+
+function settingsPegmanPreparePlaceholder(el, box = 52) {
+    el.style.width = box + 'px';
+    el.style.height = box + 'px';
+    el.style.transform = 'translate(-50%, -50%)';
+    el.classList.add('is-dropping');
+}
+
+function settingsPegmanDropLayout(skin, url) {
+    const box = 52;
+    const metrics = settingsPegmanMetrics('dropping', skin, url);
+    const scale = Math.min(box / metrics.fw, box / metrics.fh) * settingsPegmanAnimScale('dropping', skin, url);
+    const w = Math.round(metrics.fw * scale);
+    const h = Math.round(metrics.fh * scale);
+    return { metrics, w, h, frames: PEGMAN_V3_LAYOUT.dropping.frames };
+}
+
+function settingsPegmanMountFlyer(skin, url, w, h, metrics, left, top) {
+    const flyer = document.createElement('div');
+    flyer.className = 'svt-set-pegman svt-set-pegman-fly';
+    flyer.dataset.action = 'dropping';
+    flyer.style.width = w + 'px';
+    flyer.style.height = h + 'px';
+    flyer.style.left = left + 'px';
+    flyer.style.top = top + 'px';
+    flyer.style.backgroundImage = 'url("' + url + '")';
+    flyer.style.backgroundRepeat = 'no-repeat';
+    flyer.style.backgroundSize = w + 'px ' + (h * metrics.frames) + 'px';
+    document.body.appendChild(flyer);
+    return {
+        flyer,
+        paint: (frame) => { flyer.style.backgroundPosition = '0 ' + (-frame * h) + 'px'; },
+    };
+}
+
+function settingsPegmanAnimateFall(root, token, flyer, paint, anim, frames, onDone) {
+    const speed = animSpeed('PEGMAN_DROP_SPEED');
+    if (anim.startTop == null) anim.startTop = parseFloat(flyer.style.top) || 0;
+    if (anim.started == null) anim.started = performance.now();
+    anim.redirectThrough = () => {
+        anim.startTop = flyer.getBoundingClientRect().top;
+        anim.endTop = window.innerHeight;
+        anim.started = performance.now();
+        anim.through = true;
+    };
+    const tick = (now) => {
+        if (!root.isConnected || root.__svtPegmanToken !== token) {
+            flyer.remove();
+            return;
+        }
+        const startTop = anim.startTop;
+        const endTop = anim.endTop;
+        const dist = Math.abs(endTop - startTop);
+        const fallMs = Math.max(220, (280 + dist * 1.15) / speed);
+        const elapsed = now - anim.started;
+        if (elapsed >= fallMs) {
+            flyer.remove();
+            root.__svtPegmanRaf = 0;
+            onDone?.(anim);
+            return;
+        }
+        const t = elapsed / fallMs;
+        paint(Math.min(frames - 1, Math.floor(t * frames)));
+        flyer.style.top = (startTop + (endTop - startTop) * t * t) + 'px';
+        root.__svtPegmanRaf = requestAnimationFrame(tick);
+    };
+    tick(performance.now());
+}
+
+function settingsPegmanExitToBottom(root, token, skin, rect, onDone) {
+    probePegmanAsset(skin, 'dropping', (url) => {
+        if (!root.isConnected || root.__svtPegmanToken !== token) return onDone?.();
+        const { metrics, w, h, frames } = settingsPegmanDropLayout(skin, url);
+        const flyLeft = rect.left + (rect.width - w) / 2;
+        const flyTop = rect.top + (rect.height - h) / 2;
+        const { flyer, paint } = settingsPegmanMountFlyer(skin, url, w, h, metrics, flyLeft, flyTop);
+        const anim = { startTop: flyTop, endTop: window.innerHeight };
+        settingsPegmanAnimateFall(root, token, flyer, paint, anim, frames, () => onDone?.());
+    });
+}
+
+function settingsPegmanMakePaint(el, skin, action, url) {
+    const box = 52;
+    const metrics = settingsPegmanMetrics(action, skin, url);
+    const scale = Math.min(box / metrics.fw, box / metrics.fh) * settingsPegmanAnimScale(action, skin, url);
+    const w = Math.round(metrics.fw * scale);
+    const h = Math.round(metrics.fh * scale);
+    const cellW = Math.max(box, w);
+    const cellH = Math.max(box, h);
+    const offX = Math.round((cellW - w) / 2);
+    const offY = Math.round((cellH - h) / 2);
+    el.style.width = cellW + 'px';
+    el.style.height = cellH + 'px';
+    el.style.backgroundImage = 'url("' + url + '")';
+    el.style.backgroundRepeat = 'no-repeat';
+    el.style.backgroundSize = w + 'px ' + (h * metrics.frames) + 'px';
+    el.dataset.action = action;
+    const paint = (frame, lift = 0) => {
+        el.style.backgroundPosition = offX + 'px ' + (offY - frame * h) + 'px';
+        const liftY = lift ? -lift : 0;
+        el.style.transform = liftY ? `translate(-50%, calc(-50% + ${liftY}px))` : 'translate(-50%, -50%)';
+    };
+    return { paint, metrics };
+}
+
+function settingsPegmanStartRotate(root, token, skin) {
+    const el = root.querySelector('.svt-set-pegman');
+    if (!el) return;
+    clearSettingsPegmanTimers(root);
+    el.style.backgroundImage = 'none';
+    el.classList.add('is-dropping');
+    probePegmanAsset(skin, 'rotating', (url) => {
+        if (!root.isConnected || root.__svtPegmanToken !== token) return;
+        const { paint, metrics } = settingsPegmanMakePaint(el, skin, 'rotating', url);
+        paint(0);
+        el.classList.remove('is-dropping');
+        let frame = 0;
+        const tick = () => {
+            if (!root.isConnected || root.__svtPegmanToken !== token) return;
+            paint(frame);
+            frame = (frame + 1) % metrics.frames;
+            root.__svtPegmanTimer = setTimeout(tick, metrics.delay);
+        };
+        tick();
+    });
+}
+
+function runPegmanSwapEnter(root) {
+    const swap = root.__svtPegmanSwap;
+    const slot = root.querySelector('.svt-set-pegman-slot');
+    if (!swap || swap.token !== root.__svtPegmanToken || !slot) return;
+    swap.phase = 'enter-pending';
+    swap.enterGen = (swap.enterGen || 0) + 1;
+    const enterGen = swap.enterGen;
+    const skin = settingsPegmanPreviewId(swap.targetPreview);
+    probePegmanAsset(skin, 'dropping', (url) => {
+        const live = root.__svtPegmanSwap;
+        if (!live || live.token !== root.__svtPegmanToken || live.enterGen !== enterGen) return;
+        const skinNow = settingsPegmanPreviewId(live.targetPreview);
+        if (skinNow !== skin) {
+            runPegmanSwapEnter(root);
+            return;
+        }
+        live.phase = 'entering';
+        const { metrics, w, h, frames } = settingsPegmanDropLayout(skinNow, url);
+        const target = slot.getBoundingClientRect();
+        const flyLeft = target.left + (target.width - w) / 2;
+        const flyTop = target.top + (target.height - h) / 2;
+        const { flyer, paint } = settingsPegmanMountFlyer(skinNow, url, w, h, metrics, flyLeft, -h);
+        const anim = { startTop: -h, endTop: flyTop, through: false };
+        live.enterAnim = anim;
+        settingsPegmanAnimateFall(root, live.token, flyer, paint, anim, frames, (doneAnim) => {
+            const s = root.__svtPegmanSwap;
+            if (!s || s.token !== root.__svtPegmanToken) return;
+            s.enterAnim = null;
+            if (doneAnim.through) {
+                s.phase = 'enter-pending';
+                runPegmanSwapEnter(root);
+                return;
+            }
+            finishPegmanSwapHandoff(root, s.targetPreview);
+        });
+    });
+}
+
+function finishPegmanSwapHandoff(root, targetPreview) {
+    const token = root.__svtPegmanToken;
+    const skin = settingsPegmanPreviewId(targetPreview);
+    root.__svtPegmanSwap = null;
+    settingsPegmanStartRotate(root, token, skin);
+    root.classList.remove('is-pegman-live');
+    startSettingsPegman(root, { skipRotate: true });
+}
+
+function beginPegmanPreviewSwap(root, prevPreview, targetPreview, skipExit = false) {
+    const el = root.querySelector('.svt-set-pegman');
+    const slot = root.querySelector('.svt-set-pegman-slot');
+    if (!el || !slot) {
+        startSettingsPegman(root);
+        return;
+    }
+    const exitSkin = settingsPegmanPreviewId(prevPreview);
+    const startRect = el.getBoundingClientRect();
+    stopSettingsPegman(root);
+    root.classList.add('is-pegman-live');
+    const token = root.__svtPegmanToken;
+    settingsPegmanPreparePlaceholder(el);
+    root.__svtPegmanSwap = {
+        token,
+        phase: skipExit ? 'enter-pending' : 'exiting',
+        targetPreview,
+        enterAnim: null,
+    };
+    if (skipExit) runPegmanSwapEnter(root);
+    else settingsPegmanExitToBottom(root, token, exitSkin, startRect, () => runPegmanSwapEnter(root));
+}
+
+function requestPegmanPreviewChange(root, nextPreview) {
+    const swap = root.__svtPegmanSwap;
+    if (swap && swap.token === root.__svtPegmanToken) {
+        swap.targetPreview = nextPreview;
+        root.dataset.pegmanPreview = nextPreview;
+        if (swap.phase === 'exiting' || swap.phase === 'enter-pending') return;
+        if (swap.phase === 'entering' && swap.enterAnim && !swap.enterAnim.through) {
+            swap.phase = 'enter-through';
+            swap.enterAnim.redirectThrough();
+        }
+        return;
+    }
+    const prevPreview = root.dataset.pegmanPreview ?? nextPreview;
+    if (prevPreview === nextPreview) return;
+    root.dataset.pegmanPreview = nextPreview;
+    beginPegmanPreviewSwap(root, prevPreview, nextPreview);
 }
 
 function animSpeed(key) {
@@ -2448,7 +2679,7 @@ function startSettingsPegmanSwing(root, render) {
     };
 }
 
-function startSettingsPegman(root) {
+function startSettingsPegman(root, opts = {}) {
     const el = root && root.querySelector('.svt-set-pegman');
     if (!el) return;
     const skin = settingsPegmanSkin(root);
@@ -2478,20 +2709,7 @@ function startSettingsPegman(root) {
 
     const playRotate = () => {
         stopSettingsPegman(root);
-        const seq = root.__svtPegmanToken;
-        probePegmanAsset(skin, 'rotating', (url) => {
-            if (!root.isConnected || root.__svtPegmanToken !== seq) return;
-            const metrics = settingsPegmanMetrics('rotating', skin, url);
-            const paint = setSheet('rotating', url, metrics);
-            let frame = 0;
-            const tick = () => {
-                if (!root.isConnected || root.__svtPegmanToken !== seq) return;
-                paint(frame);
-                frame = (frame + 1) % metrics.frames;
-                root.__svtPegmanTimer = setTimeout(tick, metrics.delay);
-            };
-            tick();
-        });
+        settingsPegmanStartRotate(root, root.__svtPegmanToken, settingsPegmanSkin(root));
     };
 
     root.__svtPegmanDragStart = () => {
@@ -2581,7 +2799,7 @@ function startSettingsPegman(root) {
     for (const action of ['dangling', 'dropping']) {
         probePegmanAsset(skin, action, url => { new Image().src = url; });
     }
-    playRotate();
+    if (!opts.skipRotate) playRotate();
 }
 
 function enableSettingsDrag(root) {
