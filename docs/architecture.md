@@ -2,7 +2,7 @@
 
 本文是仓库的开发入口，描述模块结构、运行时、主要 UI 和构建约定。页面内部对象与路径另见 [google-street-view-internals.md](google-street-view-internals.md)，历史对比另见 [kakao-street-view-compare.md](kakao-street-view-compare.md)。
 
-脚本版本以 `src/userscript-header.js` 的 `@version` 为准（当前 `3.0.5.2`）；构建会同步 `package.json`。
+脚本版本以 `src/userscript-header.js` 的 `@version` 为准（当前 `3.0.5.4`）；构建会同步 `package.json`。
 
 ## 1. 项目与交付物
 
@@ -104,7 +104,7 @@ docs/
 - Measure：搜索半径、长度单位。
 - Data：历史容量与保存时长、复制 metadata 字段。
 - Animation：Pegman/蜗牛速度与是否保持蜗牛位置。
-- Street View overlay：道路标签、3D 路名、POI、地面导航箭头、地面目标交叉锚点、Pointer box，以及导航面板、指南针、街景小地图、搜索栏、版权栏、缩放控件、分享/关闭顶栏、Google logo、Imagery 栏的显示开关。
+- Street View overlay：道路标签、3D 路名、POI、地面导航箭头、地面目标交叉锚点、Geometry cursor，以及导航面板、指南针、街景小地图、搜索栏、版权栏、缩放控件、分享/关闭顶栏、Google logo、Imagery 栏的显示开关。
 - Map overlay：非官方覆盖、覆盖偏好与过滤、Pegman 皮肤。
 - Core：齿轮图标。开关占用内存或影响实时性能的核心服务：Coverage line filter、Coverage line style customizer、Auto history、Realtime exact time、Minimap zoom unlock、Minimap coverage tiles、Minimap measure、Pegman style replacement、Street View overlay hooks、History compare、Altitude and generation、MMA map prefetch。Realtime exact time 默认关闭；其余默认开启。关闭后对应轮询、Worker 改写、历史写入或对比会话不再运行。部分 document-start 钩子需刷新页面后才完全卸载。
 - History：Seen / Bookmark 列表、搜索、批量操作。
@@ -114,11 +114,32 @@ docs/
 
 Save configuration 仍播放提交高亮动画并更新状态文案，不再自动关闭面板。`.svt-set-deco` 裁剪扫描线等装饰；`svt-set-scan` 仅在面板内从上到下扫过。设置区内 input、select 与自定义下拉触发器文字居中。dangling 预览不显示 Pegman 底部光圈。
 
-Street View overlay 中关闭 Ground arrow 时跳过 `drawElements` / `drawElementsInstanced` 的 `count === 12 || count === 150`，以及 `drawArrays` 的 `count === 50`（圆盘）和 `count === 6`（箭头）。
+`installStereoRoadLabelHook()` 同时包装 `WebGLRenderingContext` 与 `WebGL2RenderingContext` 的 `drawArrays` / `drawElements` 及其 Instanced 版本。`wrap` 里 `isArrays` 为真时 `count` 取 `arguments[2]`，否则取 `arguments[1]`；当前程序用 `activeProgram`，优先 `CURRENT_PROGRAM`。命中隐藏条件时直接 `return`，不调用原来的 draw。
 
-关闭 Ground cross 时，索引绘制保留 `count === 6` 的判断。非索引绘制通过 `useProgram` 跟踪每个 WebGL 上下文的当前程序，按 `vert`、`matrixClipFromModel` 和 `color` 识别地面导航程序并缓存结果。只跳过该程序的 `drawArrays` / `drawArraysInstanced` 中从 0 开始的四顶点 `TRIANGLE_FAN`（叉号及阴影），不依赖缓冲区字节数。
+关闭 3D road name labels 时，非 `drawArrays*` 绘制跳过 `count === 1950 || count === 1962`，以及立体路名箭头阴影那组 12 索引。
 
-关闭 Pointer box 时，对 `drawElements` / `drawElementsInstanced` 以及非 Ground cross 的 `drawArrays` / `drawArraysInstanced` 统一跳过 `count === 4`，用于隐藏道路悬停时的指针方框，而不影响 Ground cross 的四顶点扇形绘制。
+关闭 Ground arrow 时，非 `drawArrays*` 跳过 `count === 12 || count === 150`，`drawArrays*` 跳过 `count === 50`（圆盘）和 `count === 6`（箭头）。
+
+关闭 POI 时，若当前程序带 `materialParams_BaseColor` 则跳过该次绘制。
+
+关闭 Ground cross 时分三条：非 `drawArrays*` 且 `count === 6` 时，只有当前程序 `name` 为 `86` 或 `89` 才跳过，不能把所有 `count === 6` 都当成叉号，否则 WebGL2 上的 3D 路名和贴图路名会一起消失；若是路名贴图四边形 `isRoadLabelSpriteDraw`（`drawArrays*` + `TRIANGLE_STRIP` + `count === 4`）则保留；否则当 `count == 4` 且这次绘制既不是叉号轮廓 `isGroundCrossOutlineDraw(..., true)` 也不是叉号填充 `isGroundCrossFan` 时跳过。叉号填充是地面程序上的 `TRIANGLE_FAN`、颜色约为 `[1,1,1,0.4]`；轮廓是同程序 `LINE_LOOP`、颜色约为 `[0,0,0,0.4]`，且 `requireCrossMatrix` 为真时还要求 `matrixClipFromModel` 与刚记下的叉号填充矩阵接近。地面程序按 `matrixClipFromModel` 与 `color` 识别。
+
+关闭 Geometry cursor 时：若是 `drawArrays*` 且 `count === 4`，当这次绘制被识别为叉号轮廓或叉号填充时直接 `return` 跳过；其它 `drawArrays*` 四顶点不走这一支，会继续往后执行。若不满足「`drawArrays*` 且 `count === 4`」，则只要 `count === 4 || count === 5` 就跳过，用来去掉非 `drawArrays*` 的四、五顶点光标填充和黑框。测试时把指针停在建筑物或画面中部才会稳定出现 Geometry cursor，停在路面上出现的是 Ground cross。
+
+关闭 POI 时清空全景 JSON 的 `[1][0][5][0][9]`，并跳过 Offscreen 上小号 `sans-serif` POI 名称，以及程序含 `materialParams_BaseColor` 的图标/网格绘制。3D 路名使用小写的 `materialParams_baseColor` 或 `materialParams_hi_res_texture`，不能按 BaseColor 大小写不敏感匹配。`.ca` 等非 `.com` 主站即使 slot `[9]` 为空，POI 仍可由 immersive 网格画出，所以不能只靠 JSON。`/maps/vt?bpb=` 且解码后含 `immersive-augmentations` 的瓦片同时携带 POI 与 3D 路名网格，不能在只关 POI 时整瓦片丢弃，否则 `.com` 和其它域名上的 3D road name labels 会一起消失。3D 路名和 POI 在页面休眠或一段时间没有鼠标事件后会自行消失，验证时要先移动指针再判断。
+
+路名栅格化分两条互不抢开关的 Canvas 路径。路面编号类路名使用未挂到文档的 2D canvas、`bold 80px Arial`、`shadowBlur === 4`，由 **Road name labels** 控制；同时继续走 `maps-hooks.js` 里对全景 JSON 路名字段的清空。立体/大号路名使用 `OffscreenCanvas` 与 `Google Sans`、字号 `>= 100px`（实测常见 `500 250px "Google Sans Medium"`），由 **3D road name labels** 控制。隐藏时只跳过 `fillText` / `strokeText`，保留原始 `measureText`。若把测量改成空串，画布宽度会变成 0，随后 `getImageData` 抛出 `IndexSizeError`，街景 UI 只剩搜索框。`getImageData` 对宽或高为 0 的调用会钳到 1，避免同类崩溃。
+
+### 6.0 不同域名的街景 WebGL 路径
+
+`maps.google.com`、`.ca`、`.mx`、`.pl` 等域名会加载同一代 Maps JS 包（实测包名形态如 `maps.m.zh_CN.*.O`），差异主要在运行时选用的渲染路径，而不是每个国家域名各写一套着色器。
+
+| 路径 | 典型绘制 | 路名如何出现 | 误伤风险 |
+|---|---|---|---|
+| WebGL1 | `drawElements` 画全景网格（如 `count === 1678`）；`drawArrays(TRIANGLE_STRIP, 0, 4)` 贴路名纹理 | 先在 2D / Offscreen canvas 上 `fillText`，`getImageData` 后上传为纹理四边形 | 按 `count === 4` 一刀切会藏掉路名；把 `measureText` 置空会让 `getImageData` 宽度为 0 |
+| WebGL2 | `drawElementsInstanced`，路名网格计数常见 `2302` / `954` / `936` / `454`，不再依赖 `1950` / `1962` | 同样先栅格化再上传；大号 3D 路名仍走 Offscreen + Google Sans | 只匹配旧的 `1950`/`1962` 会漏藏 3D 路名网格，因此 3D 隐藏以 Canvas 字体特征为主 |
+
+同一浏览器里不同导航也可能在 WebGL1 与 WebGL2 画布之间切换，所以钩子同时包装 `WebGLRenderingContext` 与 `WebGL2RenderingContext`。`.com` 更容易在一次会话里看到 WebGL1 的 `drawArrays/4` 路名条带；`.ca` / `.mx` 等域名更容易走到 WebGL2 instancing，但两边都会调用 `getImageData`，因此 3D 路名隐藏必须保住测量宽度。
 
 Street View overlay 中关闭某项 chrome 显示时，`applyStreetViewChromeVisibility()` 用 CSS 隐藏对应节点：导航面板 `[jsaction*="titlecard.main"]` / `.tGgADf`，指南针 `[jsaction*="compass.main"]`，街景小地图 `.pEO5hf`，搜索栏 `.UL7Qtf [role="search"]`，版权栏 `.OFa6ce`，缩放控件 `[jsaction*="zoom.onPointerOut"]`，分享/关闭顶栏 `.mYn9J`，Google logo `.kpX1dc`，Imagery 栏 `.WzvKIe`。这些开关默认开启；保存配置后立即生效，轮询也会按当前配置重放。
 

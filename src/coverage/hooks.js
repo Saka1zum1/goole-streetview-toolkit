@@ -699,10 +699,6 @@ function roadNameLabels3dHidden() {
     return streetViewOverlayCoreOn() && (!!isHidden || !CONFIG.ROAD_NAME_LABELS_3D_VISIBILITY);
 }
 
-function streetViewPoiHidden() {
-    return streetViewOverlayCoreOn() && !CONFIG.POI_VISIBILITY;
-}
-
 function groundArrowHidden() {
     return streetViewOverlayCoreOn() && (!!isHidden || CONFIG.GROUND_ARROW_VISIBILITY === false);
 }
@@ -715,84 +711,21 @@ function geometryCursorHidden() {
     return streetViewOverlayCoreOn() && (!!isHidden || CONFIG.GEOMETRY_CURSOR_VISIBILITY === false);
 }
 
-function isStreetViewAugmentationTileUrl(url) {
-    try {
-        const s = String(url || '');
-        const at = s.indexOf('bpb=');
-        if (s.indexOf('/maps/vt') === -1 || at === -1) return false;
-        const bpb = decodeURIComponent(s.slice(at + 4).split('&')[0]);
-        const padded = bpb.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((bpb.length + 3) % 4);
-        return atob(padded).indexOf('immersive-augmentations') !== -1;
-    } catch (e) {
-        return false;
-    }
-}
-
-function emptyStreetViewPoiTile(xhr) {
-    const type = xhr && xhr.responseType;
-    if (type === 'arraybuffer') return new ArrayBuffer(0);
-    if (type === 'blob') return new Blob([]);
-    if (type === 'json') return null;
-    return '';
+function streetViewPoiHidden() {
+    return streetViewOverlayCoreOn() && (!!isHidden || CONFIG.POI_VISIBILITY === false);
 }
 
 function installStreetViewPoiHook() {
-    const page = typeof unsafeWindow !== 'undefined' ? unsafeWindow : window;
-    if (!page || page.__svtStreetViewPoiHooked) return;
-    page.__svtStreetViewPoiHooked = true;
-
-    const xhrProto = page.XMLHttpRequest && page.XMLHttpRequest.prototype;
-    if (xhrProto && typeof xhrProto.open === 'function' && typeof xhrProto.send === 'function') {
-        const origOpen = xhrProto.open;
-        const origSend = xhrProto.send;
-        xhrProto.open = function(method, url) {
-            this.__svtPoiUrl = url;
-            return origOpen.apply(this, arguments);
-        };
-        xhrProto.send = function() {
-            if (!(streetViewPoiHidden() && isStreetViewAugmentationTileUrl(this.__svtPoiUrl))) {
-                return origSend.apply(this, arguments);
-            }
-            const xhr = this;
-            setTimeout(() => {
-                try {
-                    Object.defineProperty(xhr, 'readyState', { configurable: true, get: () => 4 });
-                    Object.defineProperty(xhr, 'status', { configurable: true, get: () => 200 });
-                    Object.defineProperty(xhr, 'statusText', { configurable: true, get: () => 'OK' });
-                    Object.defineProperty(xhr, 'responseURL', { configurable: true, get: () => String(xhr.__svtPoiUrl || '') });
-                    Object.defineProperty(xhr, 'response', { configurable: true, get: () => emptyStreetViewPoiTile(xhr) });
-                    Object.defineProperty(xhr, 'responseText', { configurable: true, get: () => '' });
-                } catch (e) {}
-                try { if (typeof xhr.onreadystatechange === 'function') xhr.onreadystatechange(); } catch (e) {}
-                try { xhr.dispatchEvent(new Event('readystatechange')); } catch (e) {}
-                try { if (typeof xhr.onload === 'function') xhr.onload(); } catch (e) {}
-                try { xhr.dispatchEvent(new Event('load')); } catch (e) {}
-                try { if (typeof xhr.onloadend === 'function') xhr.onloadend(); } catch (e) {}
-                try { xhr.dispatchEvent(new Event('loadend')); } catch (e) {}
-            }, 0);
-        };
-    }
-
-    if (typeof page.fetch === 'function') {
-        const origFetch = page.fetch;
-        page.fetch = function(input, init) {
-            const url = input && input.url ? input.url : input;
-            if (streetViewPoiHidden() && isStreetViewAugmentationTileUrl(url)) {
-                return Promise.resolve(new page.Response(new ArrayBuffer(0), {
-                    status: 200,
-                    headers: { 'Content-Type': 'application/octet-stream' }
-                }));
-            }
-            return origFetch.apply(this, arguments);
-        };
-    }
+    // Photometa slot [9] is cleared in maps-hooks.js. Non-.com Street View still
+    // draws POI icons from immersive meshes, so the canvas/WebGL hook below
+    // skips POI label rasterization and materialParams_BaseColor draws.
+    // Do not blank immersive-augmentations tiles: they also carry 3D road names.
 }
 
-function isStereoRoadLabelContext(ctx, offscreen) {
+function isPaintedRoadLabelContext(ctx, offscreen) {
     try {
+        if (offscreen) return false;
         const font = String(ctx && ctx.font || '');
-        const size = Number((font.match(/(\d+(?:\.\d+)?)px/) || [])[1] || 0);
-        if (offscreen && size >= 100 && /google sans/i.test(font)) return true;
         return !!(ctx && ctx.canvas && !ctx.canvas.isConnected
                   && ctx.shadowBlur === 4
                   && font.indexOf('80px') !== -1
@@ -800,6 +733,34 @@ function isStereoRoadLabelContext(ctx, offscreen) {
     } catch (e) {
         return false;
     }
+}
+
+function isStereoRoadLabelContext(ctx, offscreen) {
+    try {
+        const font = String(ctx && ctx.font || '');
+        const size = Number((font.match(/(\d+(?:\.\d+)?)px/) || [])[1] || 0);
+        return !!(offscreen && size >= 100 && /google sans/i.test(font));
+    } catch (e) {
+        return false;
+    }
+}
+
+function isStreetViewPoiLabelContext(ctx, offscreen) {
+    try {
+        if (!offscreen) return false;
+        const font = String(ctx && ctx.font || '');
+        const size = Number((font.match(/(\d+(?:\.\d+)?)px/) || [])[1] || 0);
+        return size >= 12 && size <= 32 && /sans-serif/i.test(font) && !/google sans/i.test(font);
+    } catch (e) {
+        return false;
+    }
+}
+
+function shouldBlankStreetViewLabel(ctx, offscreen) {
+    if (roadNameLabelsHidden() && isPaintedRoadLabelContext(ctx, offscreen)) return true;
+    if (roadNameLabels3dHidden() && isStereoRoadLabelContext(ctx, offscreen)) return true;
+    if (streetViewPoiHidden() && isStreetViewPoiLabelContext(ctx, offscreen)) return true;
+    return false;
 }
 
 function installStereoRoadLabelHook() {
@@ -811,22 +772,22 @@ function installStereoRoadLabelHook() {
             if (typeof orig !== 'function') return;
             proto[name] = function() {
                 try {
-                    if (roadNameLabels3dHidden() && isStereoRoadLabelContext(this, offscreen)) {
-                        return orig.call(this, '', arguments[1], arguments[2], arguments[3]);
-                    }
+                    // Keep the original string measurements. Blanking measureText
+                    // makes Maps size the label canvas to 0 and getImageData throws.
+                    if (shouldBlankStreetViewLabel(this, offscreen)) return;
                 } catch (e) {}
                 return orig.apply(this, arguments);
             };
         };
-        const origMeasure = proto.measureText;
-        if (typeof origMeasure === 'function') {
-            proto.measureText = function() {
-                try {
-                    if (roadNameLabels3dHidden() && isStereoRoadLabelContext(this, offscreen)) {
-                        return origMeasure.call(this, '');
-                    }
-                } catch (e) {}
-                return origMeasure.apply(this, arguments);
+        const origGetImageData = proto.getImageData;
+        if (typeof origGetImageData === 'function') {
+            proto.getImageData = function(sx, sy, sw, sh) {
+                const width = sw === 0 ? 1 : sw;
+                const height = sh === 0 ? 1 : sh;
+                if (width !== sw || height !== sh) {
+                    return origGetImageData.call(this, sx, sy, width, height);
+                }
+                return origGetImageData.apply(this, arguments);
             };
         }
         wrapText('fillText');
@@ -862,19 +823,135 @@ function installStereoRoadLabelHook() {
     };
     const currentPrograms = new WeakMap();
     const groundPrograms = new WeakMap();
-    const isGroundCrossFan = (gl, mode, first, count) => {
-        // The cross and its shadow use four-vertex fans; the same program draws
-        // the navigation disc and chevron with 50 and 6 vertices respectively.
-        if (mode !== gl.TRIANGLE_FAN || first !== 0 || count !== 4) return false;
-        const program = currentPrograms.get(gl) || gl.getParameter(gl.CURRENT_PROGRAM);
+    const poiIconPrograms = new WeakMap();
+    const labelSpritePrograms = new WeakMap();
+    const lastCrossMatrix = new WeakMap();
+    const activeProgram = (gl) => gl.getParameter(gl.CURRENT_PROGRAM) || currentPrograms.get(gl);
+    const isGroundOverlayProgram = (gl) => {
+        const program = activeProgram(gl);
         if (!program) return false;
         if (!groundPrograms.has(program)) {
-            const match = gl.getAttribLocation(program, 'vert') >= 0
-                && gl.getUniformLocation(program, 'matrixClipFromModel') !== null
+            // Some Maps builds do not expose the attribute as `vert`. The ground
+            // overlay program is still identified by these two uniforms.
+            const match = gl.getUniformLocation(program, 'matrixClipFromModel') !== null
                 && gl.getUniformLocation(program, 'color') !== null;
             groundPrograms.set(program, match);
         }
         return groundPrograms.get(program);
+    };
+    const isPoiIconProgram = (gl) => {
+        const program = activeProgram(gl);
+        if (!program) return false;
+        if (!poiIconPrograms.has(program)) {
+            // WebGL2 POI icons use materialParams_BaseColor; 3D road names use
+            // the lowercase materialParams_baseColor uniform instead.
+            poiIconPrograms.set(program, gl.getUniformLocation(program, 'materialParams_BaseColor') !== null);
+        }
+        return poiIconPrograms.get(program);
+    };
+    const isWebGL2GroundCrossDraw = (gl, isArrays, count) => {
+        // Other domains, and some .com sessions, draw Ground cross with
+        // drawElementsInstanced count 12. Count 6 is 3D / textured labels.
+        if (isArrays || count !== 12) return false;
+        const program = activeProgram(gl);
+        return !!(program && gl.getUniformLocation(program, 'materialParams_cameraTexture') !== null);
+    };
+    const readDrawColor = (gl) => {
+        try {
+            const program = activeProgram(gl);
+            if (!program) return null;
+            const loc = gl.getUniformLocation(program, 'color');
+            if (loc === null) return null;
+            const value = gl.getUniform(program, loc);
+            return value && value.length >= 4 ? value : null;
+        } catch (e) {
+            return null;
+        }
+    };
+    const readDrawMatrix = (gl) => {
+        try {
+            const program = activeProgram(gl);
+            if (!program) return null;
+            const loc = gl.getUniformLocation(program, 'matrixClipFromModel');
+            if (loc === null) return null;
+            const value = gl.getUniform(program, loc);
+            return value && value.length >= 16 ? Array.from(value) : null;
+        } catch (e) {
+            return null;
+        }
+    };
+    const colorNear = (color, r, g, b, a) => !!(color
+        && Math.abs(color[0] - r) < 0.03
+        && Math.abs(color[1] - g) < 0.03
+        && Math.abs(color[2] - b) < 0.03
+        && Math.abs(color[3] - a) < 0.03);
+    const matricesClose = (a, b) => {
+        if (!a || !b || a.length < 16 || b.length < 16) return false;
+        for (let i = 0; i < 16; i++) {
+            if (Math.abs(a[i] - b[i]) > 0.02) return false;
+        }
+        return true;
+    };
+    const rememberGroundCrossMatrix = (gl) => {
+        const matrix = readDrawMatrix(gl);
+        if (matrix) lastCrossMatrix.set(gl, matrix);
+    };
+    const isGroundCrossFan = (gl, mode, first, count) => {
+        // The cross and the geometry cursor share this program. Cross fill is
+        // white at alpha 0.4; cursor fill/shadow use 0.3 / 0.1. An unread color
+        // must not count as the cross, or cursor fans stay visible.
+        if (mode !== gl.TRIANGLE_FAN || first !== 0 || count !== 4) return false;
+        if (!isGroundOverlayProgram(gl)) return false;
+        const color = readDrawColor(gl);
+        if (!colorNear(color, 1, 1, 1, 0.4)) return false;
+        rememberGroundCrossMatrix(gl);
+        return true;
+    };
+    const isGeometryCursorFan = (gl, mode, first, count) => {
+        if (mode !== gl.TRIANGLE_FAN || first !== 0 || count !== 4) return false;
+        if (!isGroundOverlayProgram(gl)) return false;
+        const color = readDrawColor(gl);
+        if (colorNear(color, 1, 1, 1, 0.3) || colorNear(color, 0, 0, 0, 0.1)) return true;
+        // If the fill color cannot be read, still hide ground fans that are not
+        // the cross. Cross fill is identified separately by alpha 0.4.
+        return !color && !isGroundCrossFan(gl, mode, first, count);
+    };
+    const isGroundCrossOutlineDraw = (gl, isArrays, mode, count, requireCrossMatrix) => {
+        if (!isArrays || mode !== gl.LINE_LOOP || count !== 4) return false;
+        if (!isGroundOverlayProgram(gl)) return false;
+        if (!colorNear(readDrawColor(gl), 0, 0, 0, 0.4)) return false;
+        const crossMatrix = lastCrossMatrix.get(gl);
+        const outlineMatrix = readDrawMatrix(gl);
+        // Cursor and cross can share the same outline color. When hiding the
+        // cursor, keep the loop only if it uses the cross fill matrix.
+        if (requireCrossMatrix) {
+            return !!(crossMatrix && outlineMatrix && matricesClose(crossMatrix, outlineMatrix));
+        }
+        if (crossMatrix && outlineMatrix) return matricesClose(crossMatrix, outlineMatrix);
+        return true;
+    };
+    const isRoadLabelSpriteDraw = (gl, isArrays, mode, count) => {
+        // WebGL1 draws painted road-name textures as 4-vertex TRIANGLE_STRIP quads.
+        if (!isArrays || mode !== gl.TRIANGLE_STRIP || count !== 4) return false;
+        const program = activeProgram(gl);
+        if (!program) return true;
+        if (!labelSpritePrograms.has(program)) {
+            let sampler = false;
+            try {
+                const n = gl.getProgramParameter(program, gl.ACTIVE_UNIFORMS) || 0;
+                for (let i = 0; i < n; i++) {
+                    const info = gl.getActiveUniform(program, i);
+                    if (info && (info.type === gl.SAMPLER_2D || info.type === gl.SAMPLER_CUBE)) {
+                        sampler = true;
+                        break;
+                    }
+                }
+            } catch (e) {
+                sampler = true;
+            }
+            labelSpritePrograms.set(program, sampler);
+        }
+        return labelSpritePrograms.get(program);
     };
     const patchChevron = (proto) => {
         if (!proto || proto.__svtStereoRoadChevronHooked) return;
@@ -886,33 +963,45 @@ function installStereoRoadLabelHook() {
                 return result;
             };
         }
-        const wrap = (name) => {
-            const orig = proto[name];
-            if (typeof orig !== 'function') return;
-            proto[name] = function() {
-                try {
-                    const isArrays = name.indexOf('drawArrays') === 0;
-                    const count = isArrays ? arguments[2] : arguments[1];
-                    if (roadNameLabels3dHidden() && !isArrays) {
-                        if (count === 1950 || count === 1962) return;
-                        if (isStereoRoadArrowShadowDraw(this, count, arguments[2], arguments[3])) return;
-                    }
-                    if (groundArrowHidden()) {
-                        if (!isArrays && (count === 12 || count === 150)) return;
-                        if (isArrays && (count === 50 || count === 6)) return;
-                    }
-                    if (groundCrossHidden()) {
-                        if (!isArrays && count === 6) return;
-                        if (isArrays && isGroundCrossFan(this, arguments[0], arguments[1], count)) return;
-                    }
-                    if (geometryCursorHidden() && count === 4) {
-                        if (!isArrays) return;
-                        if (!isGroundCrossFan(this, arguments[0], arguments[1], count)) return;
-                    }
-                } catch (e) {}
-                return orig.apply(this, arguments);
-            };
+      const wrap = (name) => {
+        const orig = proto[name];
+        if (typeof orig !== 'function') return;
+        proto[name] = function () {
+          try {
+            const isArrays = name.indexOf('drawArrays') === 0;
+            const count = isArrays ? arguments[2] : arguments[1];
+            const p = activeProgram(this);
+            if (roadNameLabels3dHidden() && !isArrays) {
+              if (count === 1950 || count === 1962) return;
+              if (isStereoRoadArrowShadowDraw(this, count, arguments[2], arguments[3])) return;
+            }
+            if (groundArrowHidden()) {
+              if (!isArrays && (count === 12 || count === 150)) return;
+              if (isArrays && (count === 50 || count === 6)) return;
+            }
+            if (streetViewPoiHidden() && isPoiIconProgram(this)) return;
+            if (groundCrossHidden()) {
+              if (!isArrays && count === 6) {
+                if (p.name === 86 || p.name === 89) return;
+              }
+              else if (isRoadLabelSpriteDraw(this, isArrays, arguments[0], count)) { }
+              else if (count == 4 && (
+                !isGroundCrossOutlineDraw(this, isArrays, arguments[0], count, true) &&
+                !isGroundCrossFan(this, arguments[0], arguments[1], count))) return;
+            }
+            if (geometryCursorHidden()) {
+              if (isArrays && count === 4) {
+                if (isGroundCrossOutlineDraw(this, isArrays, arguments[0], count, true) ||
+                  isGroundCrossFan(this, arguments[0], arguments[1], count)) return;
+              }
+              else {
+                if ((count === 4 || count === 5)) return;
+              }
+            }
+          } catch (e) { }
+          return orig.apply(this, arguments);
         };
+      };
         wrap('drawElements');
         wrap('drawElementsInstanced');
         wrap('drawArrays');
